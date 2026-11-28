@@ -17,6 +17,7 @@ internal sealed class DocumentChunkingConfiguration : IEntityTypeConfiguration<D
         builder.Property(item => item.FormatId).HasMaxLength(32);
         builder.Property(item => item.ChunkerVersion).HasMaxLength(64);
         builder.Property(item => item.ConfigurationKey).HasMaxLength(64);
+        builder.Property(item => item.DocumentTitle).HasMaxLength(256);
         builder.Property(item => item.Status).HasConversion<string>().HasMaxLength(32);
         builder.Property(item => item.LastError).HasMaxLength(64);
 

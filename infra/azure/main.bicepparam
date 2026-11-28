@@ -24,3 +24,13 @@ param storageEventsTenantId = ''
 param storageEventsAudience = ''
 param storageEventsSenderApplicationId = ''
 param deployStorageEventSubscription = false
+
+// Provision the account and access first, then enable document embedding generation.
+param deployAzureOpenAi = false
+param enableEmbeddings = false
+param openAiLocation = 'westeurope'
+param openAiEmbeddingDeploymentName = 'embeddings-small-v1'
+param openAiDeploymentCapacity = 30
+param embeddingRequestsPerMinute = 20
+param embeddingTokensPerMinute = 20000
+param embeddingMaxRequestTokens = 16000

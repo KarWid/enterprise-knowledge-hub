@@ -1,4 +1,5 @@
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Domain;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,8 @@ internal sealed class DocumentChunkingQueue(
     KnowledgeDbContext db,
     TimeProvider clock,
     IOptions<DocumentChunkingOptions> chunkingOptions,
-    IOptions<DocumentChunkingWorkerOptions> options) : IDocumentChunkingQueue
+    IOptions<DocumentChunkingWorkerOptions> options,
+    IEmbeddingJobScheduler embeddingJobScheduler) : IDocumentChunkingQueue
 {
     public async Task<DocumentChunking?> ClaimAsync(CancellationToken cancellationToken)
     {
@@ -53,6 +55,12 @@ internal sealed class DocumentChunkingQueue(
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
+        // Snapshot the title so retries build the same embedding input even after a document rename.
+        var title = await db.Documents
+            .Where(d => d.Id == work.DocumentId && d.OrganizationId == work.OrganizationId)
+            .Select(d => d.Name)
+            .SingleOrDefaultAsync(cancellationToken);
+
         var updated = await WithActiveLease(work).Where(item =>
             db.Documents.Any(document => document.Id == item.DocumentId && document.OrganizationId == item.OrganizationId &&
                 document.Status == DocumentStatus.Uploaded && document.ValidatedETag == item.SourceETag) &&
@@ -62,6 +70,7 @@ internal sealed class DocumentChunkingQueue(
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(item => item.Status, DocumentChunkingStatus.Completed)
                 .SetProperty(item => item.ChunkCount, chunks.Count)
+                .SetProperty(item => item.DocumentTitle, title)
                 .SetProperty(item => item.CompletedAt, clock.GetUtcNow().UtcDateTime)
                 .SetProperty(item => item.LastError, (string?)null)
                 .SetProperty(item => item.LeaseOwner, (Guid?)null)
@@ -88,6 +97,7 @@ internal sealed class DocumentChunkingQueue(
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await embeddingJobScheduler.ScheduleCompletedAsync(work.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally

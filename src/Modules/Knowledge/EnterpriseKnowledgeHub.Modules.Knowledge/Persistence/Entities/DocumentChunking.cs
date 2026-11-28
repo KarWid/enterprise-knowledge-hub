@@ -13,6 +13,7 @@ public sealed class DocumentChunking
     public string FormatId { get; set; } = string.Empty;
     public string ChunkerVersion { get; set; } = string.Empty;
     public string ConfigurationKey { get; set; } = string.Empty;
+    public string? DocumentTitle { get; set; }
     public int TargetTokens { get; set; }
     public int MaxTokens { get; set; }
     public int OverlapTokens { get; set; }

@@ -2,8 +2,8 @@
 
 Completed Markdown extractions now produce durable, Organization-owned chunks in
 the existing Knowledge SQL database. Original blobs and full extracted text remain
-unchanged. Embeddings and retrieval remain separate, future stages; a completed
-chunk set does not make a Document Ready.
+unchanged. [Embeddings](DocumentEmbeddings.md) run as a separate durable stage; a completed
+chunk set does not make a Document Ready. Retrieval remains planned.
 
 ## Processing and persistence
 

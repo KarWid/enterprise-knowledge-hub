@@ -263,7 +263,8 @@ Format-specific upload verification and durable Markdown extraction are implemen
 Extraction runs in a separate BackgroundService in the same API and persists bounded
 Organization/source-owned text in KnowledgeDbContext with leases and retries.
 PDF extraction is disabled. Markdown chunking is implemented as a separate durable
-BackgroundService with SQL-owned chunk sets; embeddings remain planned.
+BackgroundService with SQL-owned chunk sets. A separate embedding BackgroundService
+consumes persisted chunks and stores native SQL vectors. See [Document embeddings](DocumentEmbeddings.md).
 See [Document chunking](DocumentChunking.md).
 See [Document text extraction](DocumentTextExtraction.md).
 The conceptual pipeline is:
