@@ -3,16 +3,16 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.Configurations;
 
-internal sealed class DocumentChunkingConfiguration : IEntityTypeConfiguration<DocumentChunking>
+internal sealed class DocumentChunkingJobConfiguration : IEntityTypeConfiguration<DocumentChunkingJob>
 {
-    public void Configure(EntityTypeBuilder<DocumentChunking> builder)
+    public void Configure(EntityTypeBuilder<DocumentChunkingJob> builder)
     {
-        builder.ToTable("DocumentChunkings", "knowledge");
+        builder.ToTable("DocumentChunkingJobs", "knowledge");
 
         builder.HasKey(item => item.Id);
         builder.Property(item => item.Id).ValueGeneratedNever();
         builder.HasAlternateKey(item => new { item.OrganizationId, item.DocumentId, item.Id });
-        
+
         builder.Property(item => item.SourceETag).HasMaxLength(128);
         builder.Property(item => item.FormatId).HasMaxLength(32);
         builder.Property(item => item.ChunkerVersion).HasMaxLength(64);
@@ -23,7 +23,7 @@ internal sealed class DocumentChunkingConfiguration : IEntityTypeConfiguration<D
 
         builder.HasIndex(item => new { item.ExtractionId, item.ConfigurationKey }).IsUnique();
         builder.HasIndex(item => new { item.Status, item.NextAttemptAt, item.LeaseExpiresAt });
-        
+
         builder.HasOne<DocumentTextExtraction>().WithMany()
             .HasForeignKey(item => new { item.OrganizationId, item.DocumentId, item.ExtractionId })
             .HasPrincipalKey(extraction => new { extraction.OrganizationId, extraction.DocumentId, extraction.Id })

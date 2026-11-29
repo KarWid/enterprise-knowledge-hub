@@ -12,7 +12,7 @@ internal sealed class DocumentEmbeddingCompletionConfiguration : IEntityTypeConf
         builder.HasKey(item => new { item.OrganizationId, item.ChunkSetId, item.EmbeddingProfileId });
         builder.Property(item => item.EmbeddingProfileId).HasMaxLength(64);
 
-        builder.HasOne<DocumentChunking>()
+        builder.HasOne<DocumentChunkingJob>()
             .WithMany()
             .HasForeignKey(item => new { item.OrganizationId, item.DocumentId, item.ChunkSetId })
             .HasPrincipalKey(chunking => new { chunking.OrganizationId, chunking.DocumentId, chunking.Id })

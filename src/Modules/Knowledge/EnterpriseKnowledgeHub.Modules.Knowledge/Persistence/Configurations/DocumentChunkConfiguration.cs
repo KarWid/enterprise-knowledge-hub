@@ -15,7 +15,7 @@ internal sealed class DocumentChunkConfiguration : IEntityTypeConfiguration<Docu
         builder.Property(item => item.HeadingPath).HasMaxLength(2000);
         builder.HasIndex(item => new { item.ChunkingId, item.Ordinal }).IsUnique();
 
-        builder.HasOne<DocumentChunking>()
+        builder.HasOne<DocumentChunkingJob>()
             .WithMany()
             .HasForeignKey(item => new { item.OrganizationId, item.DocumentId, item.ChunkingId })
             .HasPrincipalKey(chunking => new { chunking.OrganizationId, chunking.DocumentId, chunking.Id })

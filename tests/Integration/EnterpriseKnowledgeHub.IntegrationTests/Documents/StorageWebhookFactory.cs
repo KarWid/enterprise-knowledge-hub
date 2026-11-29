@@ -63,17 +63,7 @@ internal sealed class StorageWebhookFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<DbContextOptions<KnowledgeDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<KnowledgeDbContext>>();
-            services.AddDbContext<KnowledgeDbContext>(o =>
-            {
-                if (Database.UseSqlServer)
-                {
-                    o.UseSqlServer(Database.ConnectionString);
-                }
-                else
-                {
-                    o.UseSqlite(Database.ConnectionString);
-                }
-            });
+            services.AddDbContext<KnowledgeDbContext>(Database.ConfigureOptions);
 
             if (SimulateInboxPersistenceFailure)
             {

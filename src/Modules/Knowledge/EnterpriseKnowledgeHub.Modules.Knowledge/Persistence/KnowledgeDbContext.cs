@@ -10,7 +10,7 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<UploadInboxItem> UploadInbox => Set<UploadInboxItem>();
     public DbSet<DocumentTextExtraction> DocumentTextExtractions => Set<DocumentTextExtraction>();
-    public DbSet<DocumentChunking> DocumentChunkings => Set<DocumentChunking>();
+    public DbSet<DocumentChunkingJob> DocumentChunkingJobs => Set<DocumentChunkingJob>();
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
     public DbSet<EmbeddingProfile> EmbeddingProfiles => Set<EmbeddingProfile>();
     public DbSet<DocumentEmbeddingJob> DocumentEmbeddingJobs => Set<DocumentEmbeddingJob>();
@@ -24,7 +24,7 @@ public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> opti
         modelBuilder.ApplyConfiguration(new DocumentConfiguration());
         modelBuilder.ApplyConfiguration(new UploadInboxItemConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentTextExtractionConfiguration());
-        modelBuilder.ApplyConfiguration(new DocumentChunkingConfiguration());
+        modelBuilder.ApplyConfiguration(new DocumentChunkingJobConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentChunkConfiguration());
         modelBuilder.ApplyConfiguration(new DocumentEmbeddingCompletionConfiguration());
         modelBuilder.ApplyConfiguration(new EmbeddingDeploymentWindowConfiguration());

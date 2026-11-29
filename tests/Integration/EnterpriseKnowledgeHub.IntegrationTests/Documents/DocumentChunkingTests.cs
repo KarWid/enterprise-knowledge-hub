@@ -34,7 +34,7 @@ public sealed class DocumentChunkingTests
         // Act
         var projections = await db.Documents.AsNoTracking()
             .Where(item => item.OrganizationId == document.OrganizationId)
-            .SelectDocumentResults(db.DocumentTextExtractions.AsNoTracking(), db.DocumentChunkings.AsNoTracking()
+            .SelectDocumentResults(db.DocumentTextExtractions.AsNoTracking(), db.DocumentChunkingJobs.AsNoTracking()
                 .Where(item => configurationKeys.Contains(item.ConfigurationKey)))
             .ToListAsync();
 
@@ -60,7 +60,7 @@ public sealed class DocumentChunkingTests
         // Act
         var projection = await db.Documents.AsNoTracking()
             .Where(item => item.OrganizationId == document.OrganizationId && item.Id == document.Id)
-            .SelectDocumentResults(db.DocumentTextExtractions.AsNoTracking(), db.DocumentChunkings.AsNoTracking()
+            .SelectDocumentResults(db.DocumentTextExtractions.AsNoTracking(), db.DocumentChunkingJobs.AsNoTracking()
                 .Where(item => configurationKeys.Contains(item.ConfigurationKey)))
             .SingleOrDefaultAsync();
 
@@ -87,7 +87,7 @@ public sealed class DocumentChunkingTests
         await worker.RunBatchAsync(CancellationToken.None);
 
         // Assert
-        var operation = await db.DocumentChunkings.AsNoTracking().SingleAsync();
+        var operation = await db.DocumentChunkingJobs.AsNoTracking().SingleAsync();
         Assert.Equal(DocumentChunkingStatus.Completed, operation.Status);
         Assert.Equal(2, operation.ChunkCount);
         Assert.Equal(1, operation.Attempts);
@@ -111,7 +111,7 @@ public sealed class DocumentChunkingTests
 
         // Act
         var paused = await fixture.ChunkingQueue(db).ClaimAsync(CancellationToken.None);
-        var attemptsWhilePaused = await db.DocumentChunkings.Select(item => item.Attempts).SingleAsync();
+        var attemptsWhilePaused = await db.DocumentChunkingJobs.Select(item => item.Attempts).SingleAsync();
         fixture.ChunkingOptions.EnabledFormats["markdown"] = true;
         var resumed = await fixture.ChunkingQueue(db).ClaimAsync(CancellationToken.None);
         await fixture.ChunkingProcessor(db).ProcessAsync(resumed!, CancellationToken.None);
@@ -119,7 +119,7 @@ public sealed class DocumentChunkingTests
         // Assert
         Assert.Null(paused);
         Assert.Equal(0, attemptsWhilePaused);
-        Assert.Equal(DocumentChunkingStatus.Completed, (await db.DocumentChunkings.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(DocumentChunkingStatus.Completed, (await db.DocumentChunkingJobs.AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class DocumentChunkingTests
         await services.GetRequiredService<DocumentChunkingWorker>().RunBatchAsync(CancellationToken.None);
 
         // Assert
-        Assert.Empty(await db.DocumentChunkings.ToListAsync());
+        Assert.Empty(await db.DocumentChunkingJobs.ToListAsync());
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class DocumentChunkingTests
         await fixture.ChunkingScheduler(db).ScheduleAsync(CancellationToken.None);
 
         // Assert
-        Assert.Equal(current.Id, (await db.DocumentChunkings.SingleAsync()).DocumentId);
+        Assert.Equal(current.Id, (await db.DocumentChunkingJobs.SingleAsync()).DocumentId);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class DocumentChunkingTests
             .Handle(new(document.Id), CancellationToken.None);
 
         // Assert
-        Assert.Equal(2, await db.DocumentChunkings.CountAsync());
+        Assert.Equal(2, await db.DocumentChunkingJobs.CountAsync());
         var selected = await db.DocumentChunks.Where(item => item.ChunkingId == work!.Id).Select(item => item.Id).ToListAsync();
         Assert.All(preview!.Items, item => Assert.Contains(item.Id, selected));
     }
@@ -264,7 +264,7 @@ public sealed class DocumentChunkingTests
         // Assert
         Assert.Equal(0, completed);
         Assert.Empty(await db.DocumentChunks.ToListAsync());
-        Assert.Equal(DocumentChunkingStatus.Processing, (await db.DocumentChunkings.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(DocumentChunkingStatus.Processing, (await db.DocumentChunkingJobs.AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public sealed class DocumentChunkingTests
         // Assert
         await Assert.ThrowsAsync<DbUpdateException>(complete);
         Assert.Empty(await setupDb.DocumentChunks.ToListAsync());
-        Assert.Equal(DocumentChunkingStatus.Processing, (await setupDb.DocumentChunkings.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(DocumentChunkingStatus.Processing, (await setupDb.DocumentChunkingJobs.AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed class DocumentChunkingTests
         await using var db = fixture.CreateContext();
         await SeedExtractionAsync(db);
         await CompleteAsync(fixture, db);
-        var operation = await db.DocumentChunkings.AsNoTracking().SingleAsync();
+        var operation = await db.DocumentChunkingJobs.AsNoTracking().SingleAsync();
         db.DocumentChunks.Add(new() { OrganizationId = Guid.NewGuid(), DocumentId = operation.DocumentId,
             ChunkingId = operation.Id, Ordinal = 100, Content = "forged", TokenCount = 2 });
 
@@ -364,14 +364,14 @@ public sealed class DocumentChunkingTests
 
         // Act
         await worker.RunBatchAsync(CancellationToken.None);
-        var pending = await db.DocumentChunkings.AsNoTracking().SingleAsync();
+        var pending = await db.DocumentChunkingJobs.AsNoTracking().SingleAsync();
         fixture.Clock.Advance(600);
         await worker.RunBatchAsync(CancellationToken.None);
 
         // Assert
         Assert.Equal(DocumentChunkingStatus.Pending, pending.Status);
         Assert.Empty(await db.DocumentChunks.Where(chunk => chunk.Content == "partial").ToListAsync());
-        var completed = await db.DocumentChunkings.AsNoTracking().SingleAsync();
+        var completed = await db.DocumentChunkingJobs.AsNoTracking().SingleAsync();
         Assert.Equal(DocumentChunkingStatus.Completed, completed.Status);
         Assert.Equal(2, completed.Attempts);
         Assert.Single(await db.DocumentChunks.ToListAsync());
@@ -395,7 +395,7 @@ public sealed class DocumentChunkingTests
         }
 
         // Assert
-        var operation = await db.DocumentChunkings.AsNoTracking().SingleAsync();
+        var operation = await db.DocumentChunkingJobs.AsNoTracking().SingleAsync();
         Assert.Equal(DocumentChunkingStatus.DeadLetter, operation.Status);
         Assert.Equal(fixture.ChunkingWorkerOptions.MaxAttempts, operation.Attempts);
         Assert.Empty(await db.DocumentChunks.ToListAsync());

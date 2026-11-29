@@ -1,11 +1,13 @@
-using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
 using EnterpriseKnowledgeHub.Infrastructure.Chunking;
-using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
-using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
 using EnterpriseKnowledgeHub.Infrastructure.TextExtraction;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EnterpriseKnowledgeHub.IntegrationTests.Documents;
@@ -13,8 +15,8 @@ namespace EnterpriseKnowledgeHub.IntegrationTests.Documents;
 internal sealed class UploadTestDatabase : IDisposable
 {
     private readonly SqliteConnection? keeper;
-    public bool UseSqlServer { get; } = Environment.GetEnvironmentVariable("EKH_TEST_SQLSERVER") == "1";
-    public string ConnectionString { get; }
+    private bool UseSqlServer { get; } = Environment.GetEnvironmentVariable("EKH_TEST_SQLSERVER") == "1";
+    private string ConnectionString { get; }
     public UploadClock Clock { get; } = new();
     public DocumentUploadWorkerOptions Options { get; } = new() { MaxAttempts = 3 };
     public DocumentUploadOptions UploadOptions { get; } = new();
@@ -25,12 +27,15 @@ internal sealed class UploadTestDatabase : IDisposable
 
     public UploadTestDatabase()
     {
+        var sqlServerInstance = Environment.GetEnvironmentVariable("EKH_TEST_SQLSERVER_INSTANCE")
+            ?? @"(localdb)\MSSQLLocalDB";
         ConnectionString = UseSqlServer
-            ? $"Server=(localdb)\\MSSQLLocalDB;Database=EKHUploadTests_{Guid.NewGuid():N};Integrated Security=true;TrustServerCertificate=true"
+            ? $"Server={sqlServerInstance};Database=EKHUploadTests_{Guid.NewGuid():N};Integrated Security=true;TrustServerCertificate=true"
             : $"Data Source=uploads-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Default Timeout=10";
-        
+
         if (!UseSqlServer)
         {
+            // Keep the shared in-memory database alive while individual test contexts open and close.
             keeper = new SqliteConnection(ConnectionString);
             keeper.Open();
         }
@@ -38,14 +43,20 @@ internal sealed class UploadTestDatabase : IDisposable
         using var db = CreateContext();
         try
         {
-            if (UseSqlServer) db.Database.Migrate();
-            else db.Database.EnsureCreated();
+            if (UseSqlServer)
+            {
+                db.Database.Migrate();
+            }
+            else
+            {
+                db.Database.EnsureCreated();
+            }
         }
         catch
         {
             if (UseSqlServer)
             {
-                db.Database.EnsureDeleted();  
+                db.Database.EnsureDeleted();
             }
             keeper?.Dispose();
             throw;
@@ -54,8 +65,23 @@ internal sealed class UploadTestDatabase : IDisposable
 
     public KnowledgeDbContext CreateContext() => new(Configure(new DbContextOptionsBuilder<KnowledgeDbContext>()).Options);
 
-    public DbContextOptionsBuilder<KnowledgeDbContext> Configure(DbContextOptionsBuilder<KnowledgeDbContext> builder) =>
-        UseSqlServer ? builder.UseSqlServer(ConnectionString) : builder.UseSqlite(ConnectionString);
+    public DbContextOptionsBuilder<KnowledgeDbContext> Configure(DbContextOptionsBuilder<KnowledgeDbContext> builder)
+    {
+        ConfigureOptions(builder);
+        return builder;
+    }
+
+    public void ConfigureOptions(DbContextOptionsBuilder builder)
+    {
+        if (UseSqlServer)
+        {
+            builder.UseSqlServer(ConnectionString);
+            return;
+        }
+
+        builder.UseSqlite(ConnectionString)
+            .ReplaceService<IModelCustomizer, VectorTestModelCustomizer>();
+    }
 
     public IUploadInbox Inbox(KnowledgeDbContext db) =>
         new UploadInbox(db, Clock, Microsoft.Extensions.Options.Options.Create(Options));
@@ -81,7 +107,8 @@ internal sealed class UploadTestDatabase : IDisposable
         db, Chunkers, Microsoft.Extensions.Options.Options.Create(ChunkingOptions),
         Microsoft.Extensions.Options.Options.Create(ChunkingWorkerOptions), Clock);
     public IDocumentChunkingQueue ChunkingQueue(KnowledgeDbContext db) => new DocumentChunkingQueue(
-        db, Clock, Microsoft.Extensions.Options.Options.Create(ChunkingOptions), Microsoft.Extensions.Options.Options.Create(ChunkingWorkerOptions));
+        db, Clock, Microsoft.Extensions.Options.Options.Create(ChunkingOptions),
+        Microsoft.Extensions.Options.Options.Create(ChunkingWorkerOptions), new NoOpEmbeddingJobScheduler());
     public IDocumentChunkingProcessor ChunkingProcessor(KnowledgeDbContext db) => new DocumentChunkingProcessor(
         db, ChunkingQueue(db), Chunkers, Microsoft.Extensions.Options.Options.Create(ChunkingOptions));
     public DocumentChunkingStatusResolver ChunkingStatus() => new(
@@ -92,6 +119,14 @@ internal sealed class UploadTestDatabase : IDisposable
 
     public IDocumentDiagnosticsAccessService Diagnostics(bool enabled = true) =>
         new TestDiagnosticsAccess(enabled);
+
+    // These fixtures stop at chunking. Embedding tests supply the real scheduler.
+    private sealed class NoOpEmbeddingJobScheduler : IEmbeddingJobScheduler
+    {
+        public Task ScheduleCompletedAsync(Guid chunkSetId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task DiscoverAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
 
     private sealed class TestDiagnosticsAccess(bool enabled) : IDocumentDiagnosticsAccessService
     {
@@ -159,10 +194,20 @@ internal sealed class TestDocumentStorage : IDocumentBlobStorage
     {
         Inspections++;
         
-        if (BeforeInspection is not null) await BeforeInspection();
-        if (InspectError is not null) throw InspectError;
+        if (BeforeInspection is not null)
+        {
+            await BeforeInspection();
+        }
+
+        if (InspectError is not null)
+        {
+            throw InspectError;
+        }
+
         if (Inspection is not null && expectedETag is not null && expectedETag != Inspection.ETag)
+        {
             throw new DocumentBlobChangedException();
+        }
 
         return Inspection;
     }
@@ -172,7 +217,11 @@ internal sealed class TestDocumentStorage : IDocumentBlobStorage
 
     public Task DeleteIfExistsAsync(string reference, string etag, CancellationToken ct)
     {
-        if (FailDeletion) throw new IOException("simulated storage failure");
+        if (FailDeletion)
+        {
+            throw new IOException("simulated storage failure");
+        }
+
         Assert.Equal(Inspection!.ETag, etag);
         Deletions.Add((reference, etag));
         Inspection = null;

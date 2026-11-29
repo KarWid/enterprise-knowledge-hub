@@ -26,8 +26,8 @@ internal sealed class EmbeddingJobStore(
     /// A run is superseded as soon as a later run exists for the same organization and document,
     /// even if that later run is still pending. The query can be narrowed to a specific chunk set.
     /// </remarks>
-    internal static IQueryable<DocumentChunking> CurrentChunkSets(KnowledgeDbContext db) =>
-        db.DocumentChunkings.Where(set =>
+    internal static IQueryable<DocumentChunkingJob> CurrentChunkSets(KnowledgeDbContext db) =>
+        db.DocumentChunkingJobs.Where(set =>
             set.Status == DocumentChunkingStatus.Completed &&
             set.ChunkCount > 0 &&
             db.Documents.Any(d =>
@@ -35,7 +35,7 @@ internal sealed class EmbeddingJobStore(
                 d.OrganizationId == set.OrganizationId &&
                 d.Status == DocumentStatus.Uploaded &&
                 d.ValidatedETag == set.SourceETag) &&
-            !db.DocumentChunkings.Any(newer =>
+            !db.DocumentChunkingJobs.Any(newer =>
                 newer.OrganizationId == set.OrganizationId &&
                 newer.DocumentId == set.DocumentId &&
                 newer.CreatedAt > set.CreatedAt));
@@ -126,7 +126,9 @@ internal sealed class EmbeddingJobStore(
 
     public async Task<bool> RenewAsync(DocumentEmbeddingJob job, CancellationToken ct)
     {
-        return await Owned(job).ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAt, clock.GetUtcNow().UtcDateTime.AddSeconds(worker.Value.LeaseSeconds)), ct) == 1;
+        var leaseExpiresAt = clock.GetUtcNow().UtcDateTime.AddSeconds(worker.Value.LeaseSeconds);
+
+        return await Owned(job).ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAt, leaseExpiresAt), ct) == 1;
     }
 
     /// <inheritdoc />
@@ -205,6 +207,7 @@ internal sealed class EmbeddingJobStore(
                 ? providerRequestId
                 : null;
 
+            // Use the ownership captured by the job. The document may have been deleted during the call.
             var record = new DocumentEmbeddingUsage(inputTokens)
             {
                 RequestId = requestId,

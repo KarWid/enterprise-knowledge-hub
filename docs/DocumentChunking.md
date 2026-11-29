@@ -12,7 +12,7 @@ extractions whose verified Document and source ETag still match. Discovery reads
 metadata only and survives missed notifications or application restarts. It does
 not require a blob read or an ambient request Organization.
 
-`knowledge.DocumentChunkings` stores the extraction identity, Organization,
+`knowledge.DocumentChunkingJobs` stores the extraction identity, Organization,
 Document, source ETag, format, chunker version, effective settings, configuration
 key, execution status, attempts, expiring lease, stable error code, and chunk count.
 The unique `(ExtractionId, ConfigurationKey)` index deduplicates scheduling.
@@ -172,8 +172,11 @@ finish after browser polling stops; refresh to check progress.
 ## Migration and verification
 
 Apply `20261114214320_AddDocumentChunking` through the normal migration process
-before starting the updated API. This adds two tables and the extraction ownership
-key. Implementation and tests do not migrate a configured development/Azure database.
+before starting the updated API. The initial chunking migration adds two tables and
+the extraction ownership key. On an existing installation, pause the API before
+applying `RenameDocumentChunkingTable`, then start the updated API. The migration
+renames `knowledge.DocumentChunkings` to `knowledge.DocumentChunkingJobs` in place
+and preserves existing jobs, chunk set IDs, and related rows.
 
 ```powershell
 dotnet ef database update --project src/Modules/Knowledge/EnterpriseKnowledgeHub.Modules.Knowledge --startup-project src/Api/EnterpriseKnowledgeHub.Api --context KnowledgeDbContext

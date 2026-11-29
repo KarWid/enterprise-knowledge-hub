@@ -123,7 +123,7 @@ model, input format and 1536-dimensional schema are supported by this implementa
 other dimensions require a schema migration and compatible application changes.
 Historical profile definitions and vectors are retained.
 
-`DocumentChunking.Id` is the immutable ChunkSetId. Chunk publication and enqueueing
+`DocumentChunkingJob.Id` is the immutable ChunkSetId. Chunk publication and enqueueing
 use the same KnowledgeDbContext transaction. Bounded discovery backfills existing
 completed current sources and recovers missed notifications, including after a
 disabled worker is re-enabled. One unique logical job owns an Organization,
@@ -213,10 +213,15 @@ The usage write runs before vector validation and persistence. The worker logs
 write failures and continues processing the batch. Calls without a readable
 response and failed stats writes can leave gaps in the totals.
 
-Usage rows survive completed job cleanup and follow the document on deletion.
-To purge older rows by age, set `DocumentEmbeddingWorker__UsageRetentionDays` to
-the desired number of days. Leaving it unset keeps rows for the lifetime of the
-document.
+Usage rows survive completed job cleanup and deletion of a document or organization.
+Each row keeps the organization and document IDs captured by the embedding job for
+historical reporting. To purge older rows by age, set
+`DocumentEmbeddingWorker__UsageRetentionDays` to the desired number of days.
+Leaving it unset disables age-based deletion.
+
+`KeepDocumentEmbeddingUsageAfterDeletion` removes the foreign key to documents
+and preserves existing usage rows. A rollback to the previous schema can restore
+the foreign key only while every usage row still has a matching document.
 
 ## Verification
 

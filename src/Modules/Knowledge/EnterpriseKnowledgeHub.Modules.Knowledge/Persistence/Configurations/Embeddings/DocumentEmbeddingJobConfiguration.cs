@@ -26,7 +26,7 @@ internal sealed class DocumentEmbeddingJobConfiguration : IEntityTypeConfigurati
             .HasDatabaseName("IX_EmbeddingJobs_Cleanup")
             .HasFilter("[Status] = 'Completed'");
 
-        builder.HasOne<DocumentChunking>()
+        builder.HasOne<DocumentChunkingJob>()
             .WithMany()
             .HasForeignKey(item => new { item.OrganizationId, item.DocumentId, item.ChunkSetId })
             .HasPrincipalKey(chunking => new { chunking.OrganizationId, chunking.DocumentId, chunking.Id })

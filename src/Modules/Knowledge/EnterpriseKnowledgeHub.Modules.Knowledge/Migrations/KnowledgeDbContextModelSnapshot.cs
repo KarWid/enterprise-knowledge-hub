@@ -170,7 +170,7 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Migrations
                     b.ToTable("DocumentChunkEmbeddings", "knowledge");
                 });
 
-            modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunking", b =>
+            modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunkingJob", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -262,7 +262,7 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Migrations
 
                     b.HasIndex("Status", "NextAttemptAt", "LeaseExpiresAt");
 
-                    b.ToTable("DocumentChunkings", "knowledge");
+                    b.ToTable("DocumentChunkingJobs", "knowledge");
                 });
 
             modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentEmbeddingCompletion", b =>
@@ -596,7 +596,7 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Migrations
 
             modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunk", b =>
                 {
-                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunking", null)
+                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunkingJob", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId", "DocumentId", "ChunkingId")
                         .HasPrincipalKey("OrganizationId", "DocumentId", "Id")
@@ -620,7 +620,7 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunking", b =>
+            modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunkingJob", b =>
                 {
                     b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentTextExtraction", null)
                         .WithMany()
@@ -638,7 +638,7 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunking", null)
+                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunkingJob", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId", "DocumentId", "ChunkSetId")
                         .HasPrincipalKey("OrganizationId", "DocumentId", "Id")
@@ -654,20 +654,10 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunking", null)
+                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentChunkingJob", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId", "DocumentId", "ChunkSetId")
                         .HasPrincipalKey("OrganizationId", "DocumentId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("EnterpriseKnowledgeHub.Modules.Knowledge.Persistence.DocumentEmbeddingUsage", b =>
-                {
-                    b.HasOne("EnterpriseKnowledgeHub.Modules.Knowledge.Domain.Document", null)
-                        .WithMany()
-                        .HasForeignKey("OrganizationId", "DocumentId")
-                        .HasPrincipalKey("OrganizationId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
