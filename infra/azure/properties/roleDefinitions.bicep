@@ -12,6 +12,7 @@ output storageBlobDataContributorRoleDefinitionId string = subscriptionResourceI
   'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 )
 
+// Cognitive Services OpenAI User
 output openAiUserRoleDefinitionId string = subscriptionResourceId(
   'Microsoft.Authorization/roleDefinitions',
   '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'

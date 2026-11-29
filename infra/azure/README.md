@@ -9,6 +9,7 @@ This infrastructure deliberately contains only the services used by the current 
 - Azure Container Registry (ACR) for the API image
 - Linux App Service for the API container
 - Azure Static Web Apps for React
+- Optional Azure OpenAI for document embeddings in the EU Data Zone
 
 Key Vault is not deployed yet. The application no longer has a secret to store: App Service connects to SQL through its system-assigned managed identity. Add Key Vault only when the application has a real secret that cannot be eliminated.
 
@@ -29,6 +30,8 @@ infra/azure/
     ├── documentUploadEvents.bicep
     ├── sqlDatabase.bicep
     ├── staticWebApp.bicep
+    ├── azureOpenAi.bicep
+    ├── openAiAccess.bicep
     └── appService.bicep
 ```
 
@@ -217,7 +220,8 @@ Remove-Item Env:ConnectionStrings__EnterpriseKnowledgeHubDbConnectionString
 
 ## GitHub Actions setup
 
-All deployment workflows run only after a push to `master`.
+Deployment workflows run after a push to `master`. The infrastructure workflow
+also has a manual trigger on `master`.
 
 ### 1. Configure Azure login with OpenID Connect
 
@@ -262,6 +266,35 @@ The browser still requests the API scope through `VITE_ENTRA_API_CLIENT_ID`, for
 example `api://<api-client-id>/access_as_user`.
 
 The deployment identity needs `Contributor` on the resource group and `User Access Administrator` because Bicep creates an RBAC assignment. It also needs `AcrPush` on ACR to build and push API images.
+
+### Azure OpenAI embeddings
+
+The infrastructure workflow reads these optional repository variables. Leave both
+flags unset to deploy without OpenAI. Follow the [hosted rollout](../../docs/DocumentEmbeddings.md#hosted-rollout)
+to provision the resource, migrate the database and enable processing.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DEPLOY_AZURE_OPENAI` | `false` | Provision the OpenAI account and pinned embedding deployment |
+| `ENABLE_EMBEDDINGS` | `false` | Enable API scheduling and worker processing after rollout |
+| `AZURE_OPENAI_LOCATION` | `westeurope` | Azure OpenAI account region within the EU Data Zone |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME` | `embeddings-small-v1` | Deployment alias used by the API |
+| `AZURE_OPENAI_DEPLOYMENT_CAPACITY` | `30` | Azure deployment capacity in units of 1,000 tokens per minute for this model |
+| `EMBEDDING_REQUESTS_PER_MINUTE` | `20` | Application request rate across API instances |
+| `EMBEDDING_TOKENS_PER_MINUTE` | `20000` | Application token rate across API instances |
+| `EMBEDDING_MAX_REQUEST_TOKENS` | `16000` | Application token limit per request |
+
+The deployment uses `DataZoneStandard` with `text-embedding-3-small` version `1`
+and `NoAutoUpgrade`. Azure can process requests across the EU data zone. The
+region setting applies only to the OpenAI account. The subscription needs
+`Microsoft.CognitiveServices` registered and sufficient quota for the model and
+SKU in the chosen region. If you change capacity, adjust the application rate
+limits to stay within the deployed limits. See [regional availability](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability#data-zone-standard) and [Azure deployment quota](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/quota).
+
+Bicep disables key authentication and assigns `Cognitive Services OpenAI User`
+on the account to the API's managed identity. App Service receives the embedding
+settings from the same Bicep module that manages its other settings. Rerun the
+infrastructure workflow on `master` after changing these variables.
 
 ### 2. Add the Static Web Apps token
 

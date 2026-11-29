@@ -3,3 +3,7 @@
 - [x] Protect document diagnostics with `DocumentDiagnostics:Enabled` and the `Documents.Diagnostics` policy. All four document query handlers use the shared access service. Diagnostics require an authenticated `OrganizationOwner` in the validated current Organization; other readable roles receive basic document responses and cannot access text/chunk previews. Extraction and chunking continue independently of diagnostics access.
 
 - [x] Hide document preview actions when diagnostics access is denied. The action menu uses the optional chunking metadata as the current full diagnostics view marker. Content preview additionally requires completed extraction; chunk preview requires completed chunking. Backend policy checks remain authoritative.
+
+- [ ] Put Azure OpenAI behind a private endpoint for production. Connect App Service to the virtual network for outbound traffic and link the `privatelink.openai.azure.com` private DNS zone so the existing OpenAI hostname resolves privately. Verify that the API can generate embeddings over the private connection using its managed identity, then disable public network access on the OpenAI account. [Azure OpenAI private networking](https://learn.microsoft.com/en-us/azure/ai-services/cognitive-services-virtual-networks)
+
+  **Video talking point** — “The demo API calls Azure OpenAI over its public endpoint and authenticates with its managed identity. In production, I’d route that same call over a private Azure network and turn off public access to the OpenAI account.”

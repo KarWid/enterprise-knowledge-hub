@@ -32,7 +32,29 @@ jobs:
 
       - name: Deploy Bicep resources
         shell: bash
+        env:
+          DEPLOY_AZURE_OPENAI: ${{ vars.DEPLOY_AZURE_OPENAI || 'false' }}
+          ENABLE_EMBEDDINGS: ${{ vars.ENABLE_EMBEDDINGS || 'false' }}
+          AZURE_OPENAI_LOCATION: ${{ vars.AZURE_OPENAI_LOCATION }}
+          AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME }}
+          AZURE_OPENAI_DEPLOYMENT_CAPACITY: ${{ vars.AZURE_OPENAI_DEPLOYMENT_CAPACITY }}
+          EMBEDDING_REQUESTS_PER_MINUTE: ${{ vars.EMBEDDING_REQUESTS_PER_MINUTE }}
+          EMBEDDING_TOKENS_PER_MINUTE: ${{ vars.EMBEDDING_TOKENS_PER_MINUTE }}
+          EMBEDDING_MAX_REQUEST_TOKENS: ${{ vars.EMBEDDING_MAX_REQUEST_TOKENS }}
         run: |
+          openai_parameters=()
+          for parameter in \
+            "openAiLocation=$AZURE_OPENAI_LOCATION" \
+            "openAiEmbeddingDeploymentName=$AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME" \
+            "openAiDeploymentCapacity=$AZURE_OPENAI_DEPLOYMENT_CAPACITY" \
+            "embeddingRequestsPerMinute=$EMBEDDING_REQUESTS_PER_MINUTE" \
+            "embeddingTokensPerMinute=$EMBEDDING_TOKENS_PER_MINUTE" \
+            "embeddingMaxRequestTokens=$EMBEDDING_MAX_REQUEST_TOKENS"; do
+            if [[ -n "${parameter#*=}" ]]; then
+              openai_parameters+=("$parameter")
+            fi
+          done
+
           # Azure SQL and App Service managed identities belong to the
           # subscription's workforce Entra tenant, not External ID.
           # Azure Resource Manager deployment names are limited to 64 characters.
@@ -55,6 +77,9 @@ jobs:
               storageEventsAudience="${{ vars.STORAGE_EVENTS_AUDIENCE }}" \
               storageEventsSenderApplicationId="${{ vars.STORAGE_EVENTS_SENDER_APPLICATION_ID }}" \
               deployStorageEventSubscription="${{ vars.DEPLOY_STORAGE_EVENT_SUBSCRIPTION || 'false' }}" \
+              deployAzureOpenAi="$DEPLOY_AZURE_OPENAI" \
+              enableEmbeddings="$ENABLE_EMBEDDINGS" \
               sqlEntraTenantId="${{ vars.AZURE_TENANT_ID }}" \
               sqlEntraAdministratorName="${{ vars.SQL_ENTRA_ADMINISTRATOR_NAME }}" \
-              sqlEntraAdministratorObjectId="${{ vars.SQL_ENTRA_ADMINISTRATOR_OBJECT_ID }}"
+              sqlEntraAdministratorObjectId="${{ vars.SQL_ENTRA_ADMINISTRATOR_OBJECT_ID }}" \
+              "${openai_parameters[@]}"
