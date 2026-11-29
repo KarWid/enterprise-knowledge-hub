@@ -1,7 +1,11 @@
 using EnterpriseKnowledgeHub.IntegrationTests.Documents;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
+using EnterpriseKnowledgeHub.Modules.Organizations.Domain;
+using EnterpriseKnowledgeHub.Modules.Organizations.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace EnterpriseKnowledgeHub.IntegrationTests.Embeddings;
 
@@ -86,36 +90,33 @@ public sealed class DocumentEmbeddingUsageTests
     }
 
     [Fact]
-    public async Task UsageBelongsToTheDocumentsOrganizationAndIsRemovedWhenTheDocumentIsDeleted()
+    public async Task UsageKeepsHistoricalAttributionWhenTheDocumentIsDeleted()
     {
         // Arrange
         using var fixture = new EmbeddingTestDatabase();
         await using var db = fixture.Database.CreateContext();
         var document = await DocumentTextExtractionTests.ReserveAsync(db);
-        var profileId = EmbeddingProfile.Create(fixture.Options).Id;
-
-        DocumentEmbeddingUsage UsageFor(Guid organizationId) => new(37)
+        var usage = new DocumentEmbeddingUsage(37)
         {
             RequestId = Guid.NewGuid(),
-            OrganizationId = organizationId,
+            OrganizationId = document.OrganizationId,
             DocumentId = document.Id,
-            EmbeddingProfileId = profileId,
+            EmbeddingProfileId = EmbeddingProfile.Create(fixture.Options).Id,
             RecordedAtUtc = fixture.Database.Clock.GetUtcNow().UtcDateTime
         };
-
-        // Assert that the document cannot be attributed to another organization.
-        db.DocumentEmbeddingUsage.Add(UsageFor(Guid.NewGuid()));
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        db.ChangeTracker.Clear();
-
-        db.DocumentEmbeddingUsage.Add(UsageFor(document.OrganizationId));
+        db.DocumentEmbeddingUsage.Add(usage);
         await db.SaveChangesAsync();
 
         // Act
-        await db.Documents.Where(item => item.Id == document.Id).ExecuteDeleteAsync();
+        var deletedCount = await db.Documents.Where(item => item.Id == document.Id).ExecuteDeleteAsync();
 
         // Assert
-        Assert.Empty(await db.DocumentEmbeddingUsage.ToListAsync());
+        Assert.Equal(1, deletedCount);
+        var retained = await db.DocumentEmbeddingUsage.AsNoTracking().SingleAsync();
+        Assert.Equal(usage.RequestId, retained.RequestId);
+        Assert.Equal(document.OrganizationId, retained.OrganizationId);
+        Assert.Equal(document.Id, retained.DocumentId);
+        Assert.Equal(37L, retained.InputTokens);
     }
 
     [Fact]
