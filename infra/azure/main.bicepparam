@@ -29,7 +29,7 @@ param deployStorageEventSubscription = false
 param deployAzureOpenAi = false
 param enableEmbeddings = false
 param openAiLocation = 'westeurope'
-param openAiEmbeddingDeploymentName = 'embeddings-small-v1'
+// Use the model/version defaults in main.bicep and let Bicep derive the deployment alias.
 param openAiDeploymentCapacity = 30
 param embeddingRequestsPerMinute = 20
 param embeddingTokensPerMinute = 20000

@@ -278,14 +278,25 @@ to provision the resource, migrate the database and enable processing.
 | `DEPLOY_AZURE_OPENAI` | `false` | Provision the OpenAI account and pinned embedding deployment |
 | `ENABLE_EMBEDDINGS` | `false` | Enable API scheduling and worker processing after rollout |
 | `AZURE_OPENAI_LOCATION` | `westeurope` | Azure OpenAI account region within the EU Data Zone |
-| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME` | `embeddings-small-v1` | Deployment alias used by the API |
+| `AZURE_OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Model deployed in Azure and passed to the API |
+| `AZURE_OPENAI_EMBEDDING_MODEL_VERSION` | `1` | Exact model version to deploy and pin |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME` | Derived, e.g. `text-embedding-3-small-v1` | Optional override to reuse an existing deployment alias |
 | `AZURE_OPENAI_DEPLOYMENT_CAPACITY` | `30` | Azure deployment capacity in units of 1,000 tokens per minute for this model |
 | `EMBEDDING_REQUESTS_PER_MINUTE` | `20` | Application request rate across API instances |
 | `EMBEDDING_TOKENS_PER_MINUTE` | `20000` | Application token rate across API instances |
 | `EMBEDDING_MAX_REQUEST_TOKENS` | `16000` | Application token limit per request |
 
-The deployment uses `DataZoneStandard` with `text-embedding-3-small` version `1`
-and `NoAutoUpgrade`. Azure can process requests across the EU data zone. The
+The deployment uses `DataZoneStandard` and `NoAutoUpgrade`. Bicep derives the alias
+as `<model>-v<version>` unless you provide an override. The current API supports
+`text-embedding-3-small` with 1,536 dimensions.
+
+For an existing deployment named `embeddings-small-v1`, set
+`AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME=embeddings-small-v1` before rerunning
+infrastructure if you want to keep using it. For a new model version, let Bicep
+derive a fresh alias or supply a new versioned alias. Azure's incremental deployment
+keeps the previous deployment, which continues to occupy its allocated quota.
+
+Azure can process requests across the EU data zone. The
 region setting applies only to the OpenAI account. The subscription needs
 `Microsoft.CognitiveServices` registered and sufficient quota for the model and
 SKU in the chosen region. If you change capacity, adjust the application rate

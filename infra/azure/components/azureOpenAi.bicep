@@ -4,9 +4,8 @@ param name string
 param location string
 param deploymentName string
 param deploymentCapacity int
-
-var embeddingModelName = 'text-embedding-3-small'
-var embeddingModelVersion = '1'
+param embeddingModelName string
+param embeddingModelVersion string
 
 resource account 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
   name: name

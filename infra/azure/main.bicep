@@ -58,10 +58,20 @@ param enableEmbeddings bool = false
 ])
 param openAiLocation string = 'westeurope'
 
-@description('Azure OpenAI deployment name used by the application to call the embedding model.')
+@description('Embedding model supported by the application tokenizer and vector schema.')
+@allowed(['text-embedding-3-small'])
+param openAiEmbeddingModel string = 'text-embedding-3-small'
+
+@description('Exact Azure OpenAI model version to deploy and pin.')
+@minLength(1)
+// Leave space for the model name and "-v" in the 64-character deployment alias.
+@maxLength(40)
+param openAiEmbeddingModelVersion string = '1'
+
+@description('Deployment alias. Defaults to the model and version. Supply an explicit alias to reuse an existing deployment.')
 @minLength(1)
 @maxLength(64)
-param openAiEmbeddingDeploymentName string = 'embeddings-small-v1'
+param openAiEmbeddingDeploymentName string = '${openAiEmbeddingModel}-v${openAiEmbeddingModelVersion}'
 
 @description('Azure OpenAI deployment capacity in thousands of tokens per minute.')
 @minValue(1)
@@ -204,6 +214,8 @@ module azureOpenAi 'components/azureOpenAi.bicep' = if (deployAzureOpenAi) {
     location: openAiLocation
     deploymentName: openAiEmbeddingDeploymentName
     deploymentCapacity: openAiDeploymentCapacity
+    embeddingModelName: openAiEmbeddingModel
+    embeddingModelVersion: openAiEmbeddingModelVersion
   }
   dependsOn: [embeddingConfigurationValidation]
 }

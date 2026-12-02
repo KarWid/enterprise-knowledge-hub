@@ -17,9 +17,12 @@ See [EF SQL Server vector support](https://learn.microsoft.com/en-us/ef/core/pro
 
 ### Hosted rollout
 
-Bicep can provision Azure OpenAI in West Europe with EU Data Zone Standard,
-`text-embedding-3-small` version `1`, and `NoAutoUpgrade`. It sets the App Service
-endpoint, resource ID, deployment alias and worker limits, and grants the App
+Bicep defaults to Azure OpenAI in West Europe with EU Data Zone Standard and
+`NoAutoUpgrade`. The GitHub workflow accepts model and version variables, which
+default to `text-embedding-3-small` and `1`. Bicep derives
+`text-embedding-3-small-v1` from those values and supports an explicit alias for
+an existing deployment. It sets the App Service endpoint, resource ID, deployment
+alias and worker limits, and grants the App
 Service managed identity `Cognitive Services OpenAI User` on the OpenAI account.
 That role covers inference and ARM account and deployment reads. See the [deployment settings](../infra/azure/README.md#azure-openai-embeddings), [EU Data Zone availability](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability#data-zone-standard) and [built-in role permissions](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/ai-machine-learning#cognitive-services-openai-user).
 

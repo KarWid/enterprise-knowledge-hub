@@ -36,6 +36,8 @@ jobs:
           DEPLOY_AZURE_OPENAI: ${{ vars.DEPLOY_AZURE_OPENAI || 'false' }}
           ENABLE_EMBEDDINGS: ${{ vars.ENABLE_EMBEDDINGS || 'false' }}
           AZURE_OPENAI_LOCATION: ${{ vars.AZURE_OPENAI_LOCATION }}
+          AZURE_OPENAI_EMBEDDING_MODEL: ${{ vars.AZURE_OPENAI_EMBEDDING_MODEL }}
+          AZURE_OPENAI_EMBEDDING_MODEL_VERSION: ${{ vars.AZURE_OPENAI_EMBEDDING_MODEL_VERSION }}
           AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME: ${{ vars.AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME }}
           AZURE_OPENAI_DEPLOYMENT_CAPACITY: ${{ vars.AZURE_OPENAI_DEPLOYMENT_CAPACITY }}
           EMBEDDING_REQUESTS_PER_MINUTE: ${{ vars.EMBEDDING_REQUESTS_PER_MINUTE }}
@@ -45,6 +47,8 @@ jobs:
           openai_parameters=()
           for parameter in \
             "openAiLocation=$AZURE_OPENAI_LOCATION" \
+            "openAiEmbeddingModel=$AZURE_OPENAI_EMBEDDING_MODEL" \
+            "openAiEmbeddingModelVersion=$AZURE_OPENAI_EMBEDDING_MODEL_VERSION" \
             "openAiEmbeddingDeploymentName=$AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME" \
             "openAiDeploymentCapacity=$AZURE_OPENAI_DEPLOYMENT_CAPACITY" \
             "embeddingRequestsPerMinute=$EMBEDDING_REQUESTS_PER_MINUTE" \
