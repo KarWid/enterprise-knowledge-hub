@@ -4,5 +4,5 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunkin
 
 public interface IDocumentChunkingProcessor
 {
-    Task ProcessAsync(DocumentChunking work, CancellationToken cancellationToken);
+    Task ProcessAsync(DocumentChunkingJob work, CancellationToken cancellationToken);
 }

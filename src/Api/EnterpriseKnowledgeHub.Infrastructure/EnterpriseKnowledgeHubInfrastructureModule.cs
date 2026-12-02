@@ -1,17 +1,22 @@
+using System.ClientModel.Primitives;
+using Azure.AI.OpenAI;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using EnterpriseKnowledgeHub.Infrastructure.BlobStorage;
+using EnterpriseKnowledgeHub.Infrastructure.Chunking;
 using EnterpriseKnowledgeHub.Infrastructure.DocumentUploads;
 using EnterpriseKnowledgeHub.Infrastructure.DocumentUploads.Validation;
+using EnterpriseKnowledgeHub.Infrastructure.Embeddings;
 using EnterpriseKnowledgeHub.Infrastructure.TextExtraction;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
-using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
-using EnterpriseKnowledgeHub.Infrastructure.Chunking;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using OpenAI.Embeddings;
 
 namespace EnterpriseKnowledgeHub.Infrastructure;
 
@@ -21,41 +26,85 @@ public static class EnterpriseKnowledgeHubInfrastructureModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.Configure<BlobStorageOptions>(configuration.GetSection(BlobStorageOptions.SectionName));
-
         services.AddSingleton<TokenCredential, DefaultAzureCredential>();
-        services.AddSingleton<BlobServiceClient>(serviceProvider =>
-        {
-            var options = serviceProvider.GetRequiredService<IOptions<BlobStorageOptions>>().Value;
-            if (!Uri.TryCreate(options.AccountUrl, UriKind.Absolute, out var accountUri) ||
-                accountUri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(accountUri.Query) ||
-                !string.IsNullOrEmpty(accountUri.UserInfo))
-                throw new InvalidOperationException("BlobStorage:AccountUrl must be configured with the storage account blob endpoint.");
-
-            if (string.IsNullOrWhiteSpace(options.ContainerName))
-                throw new InvalidOperationException("BlobStorage:ContainerName must be configured.");
-
-            return new BlobServiceClient(
-                accountUri,
-                serviceProvider.GetRequiredService<TokenCredential>());
-        });
-        
-        services.AddSingleton<BlobContainerClient>(serviceProvider => serviceProvider
-            .GetRequiredService<BlobServiceClient>()
-            .GetBlobContainerClient(serviceProvider
-                .GetRequiredService<IOptions<BlobStorageOptions>>()
-                .Value
-                .ContainerName));
+        AddBlobStorage(services, configuration);
 
         services.AddSingleton<IDocumentContentValidator, PdfDocumentContentValidator>();
         services.AddSingleton<IDocumentContentValidator, MarkdownDocumentContentValidator>();
-        services.AddSingleton<IDocumentBlobStorage, AzureBlobDocumentStorage>();
         services.AddSingleton<IDocumentTextExtractor, MarkdownDocumentTextExtractor>();
         services.AddSingleton<IDocumentChunker, MarkdownDocumentChunker>();
         services.AddHostedService<DocumentUploadWorker>();
         services.AddHostedService<DocumentTextExtractionWorker>();
         services.AddHostedService<DocumentChunkingWorker>();
 
+        AddDocumentEmbeddings(services);
         return services;
+    }
+
+    private static void AddBlobStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<BlobStorageOptions>(configuration.GetSection(BlobStorageOptions.SectionName));
+        services.AddSingleton<BlobServiceClient>(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<BlobStorageOptions>>().Value;
+            if (!Uri.TryCreate(options.AccountUrl, UriKind.Absolute, out var accountUri) ||
+                accountUri.Scheme != Uri.UriSchemeHttps ||
+                !string.IsNullOrEmpty(accountUri.Query) ||
+                !string.IsNullOrEmpty(accountUri.UserInfo))
+            {
+                throw new InvalidOperationException("BlobStorage:AccountUrl must be configured with the storage account blob endpoint.");
+            }
+
+            if (string.IsNullOrWhiteSpace(options.ContainerName))
+            {
+                throw new InvalidOperationException("BlobStorage:ContainerName must be configured.");
+            }
+
+            return new BlobServiceClient(
+                accountUri,
+                serviceProvider.GetRequiredService<TokenCredential>());
+        });
+
+        services.AddSingleton<BlobContainerClient>(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<BlobStorageOptions>>().Value;
+            return serviceProvider.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(options.ContainerName);
+        });
+
+        services.AddSingleton<IDocumentBlobStorage, AzureBlobDocumentStorage>();
+    }
+
+    private static void AddDocumentEmbeddings(IServiceCollection services)
+    {
+        services.AddHttpClient(
+            AzureOpenAIEmbeddingProvider.DeploymentMetadataHttpClientName,
+            client => client.Timeout = TimeSpan.FromSeconds(30));
+
+        services.AddSingleton<EmbeddingClient>(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<EmbeddingOptions>>().Value;
+            if (!options.Enabled)
+            {
+                throw new InvalidOperationException("Embedding inference is disabled.");
+            }
+
+            var clientOptions = new AzureOpenAIClientOptions
+            {
+                // The worker owns the retry policy for inference requests.
+                RetryPolicy = new ClientRetryPolicy(0),
+                NetworkTimeout = TimeSpan.FromSeconds(options.RequestTimeoutSeconds)
+            };
+
+            var client = new AzureOpenAIClient(
+                new Uri(options.Endpoint),
+                serviceProvider.GetRequiredService<TokenCredential>(),
+                clientOptions);
+                
+            return client.GetEmbeddingClient(options.DeploymentName);
+        });
+
+        services.AddSingleton<IEmbeddingTokenizer, EmbeddingTokenizer>();
+        services.AddSingleton<IEmbeddingProvider, AzureOpenAIEmbeddingProvider>();
+        services.AddHostedService<DocumentEmbeddingWorker>();
     }
 }

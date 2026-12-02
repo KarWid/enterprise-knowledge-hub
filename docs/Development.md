@@ -187,18 +187,9 @@ Chat
 
 Modules should own their business logic.
 A module should not directly manipulate another module's internal entities or database tables.
-Communication between modules should use explicit contracts.
-Prefer:
-Organizations
-    ↓
-Application-level contract
-    ↓
-Knowledge
-
-over:
-Knowledge
-    ↓
-direct access to Organizations EF entities
+Keep module projects independent of one another. Define shared application abstractions
+in BuildingBlocks and register the owning module's implementation through dependency
+injection at the API composition root.
 
 
 8. Domain-Driven Design

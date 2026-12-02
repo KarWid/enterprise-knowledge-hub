@@ -68,7 +68,7 @@ internal static class DocumentResultProjectionExtensions
     public static IQueryable<DocumentResultProjection> SelectDocumentResults(
         this IQueryable<Document> documents,
         IQueryable<DocumentTextExtraction> extractions,
-        IQueryable<DocumentChunking> currentChunkings) =>
+        IQueryable<DocumentChunkingJob> currentChunkings) =>
         from document in documents
         join extraction in extractions
             on new { document.OrganizationId, DocumentId = document.Id, SourceETag = document.ValidatedETag }
