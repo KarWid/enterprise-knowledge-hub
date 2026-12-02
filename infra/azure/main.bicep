@@ -40,6 +40,57 @@ param storageEventsSenderApplicationId string = ''
 @description('Enable only in a later deployment, after the webhook is live and the prepared topic identity RBAC has propagated.')
 param deployStorageEventSubscription bool = false
 
+@description('Provision an Azure OpenAI account, an EU Data Zone Standard embedding deployment, and App Service access.')
+param deployAzureOpenAi bool = false
+
+@description('Enable embedding generation on the App Service after the Azure OpenAI deployment and its role assignment are ready.')
+param enableEmbeddings bool = false
+
+@description('EU Azure region supporting text-embedding-3-small version 1 in Data Zone Standard.')
+@allowed([
+  'francecentral'
+  'germanywestcentral'
+  'italynorth'
+  'polandcentral'
+  'spaincentral'
+  'swedencentral'
+  'westeurope'
+])
+param openAiLocation string = 'westeurope'
+
+@description('Embedding model supported by the application tokenizer and vector schema.')
+@allowed(['text-embedding-3-small'])
+param openAiEmbeddingModel string = 'text-embedding-3-small'
+
+@description('Exact Azure OpenAI model version to deploy and pin.')
+@minLength(1)
+// Leave space for the model name and "-v" in the 64-character deployment alias.
+@maxLength(40)
+param openAiEmbeddingModelVersion string = '1'
+
+@description('Deployment alias. Defaults to the model and version. Supply an explicit alias to reuse an existing deployment.')
+@minLength(1)
+@maxLength(64)
+param openAiEmbeddingDeploymentName string = '${openAiEmbeddingModel}-v${openAiEmbeddingModelVersion}'
+
+@description('Azure OpenAI deployment capacity in thousands of tokens per minute.')
+@minValue(1)
+param openAiDeploymentCapacity int = 30
+
+@description('Maximum embedding requests scheduled by the application per minute.')
+@minValue(1)
+@maxValue(100000)
+param embeddingRequestsPerMinute int = 20
+
+@description('Maximum estimated embedding input tokens scheduled by the application per minute.')
+@minValue(8191)
+param embeddingTokensPerMinute int = 20000
+
+@description('Maximum estimated embedding input tokens in a single request.')
+@minValue(8191)
+@maxValue(300000)
+param embeddingMaxRequestTokens int = 16000
+
 @description('Workforce Microsoft Entra tenant ID associated with the Azure subscription and Azure SQL server.')
 param sqlEntraTenantId string
 
@@ -99,6 +150,16 @@ module storageEventConfigurationValidation 'properties/storageEventConfiguration
   }
 }
 
+module embeddingConfigurationValidation 'properties/embeddingConfigurationValidation.bicep' = if (enableEmbeddings) {
+  name: 'embedding-configuration-validation'
+  params: {
+    deploymentEnabled: deployAzureOpenAi
+    // The expressions are evaluated by ARM against the validation module's allowed values.
+    requestTokenLimitWithinMinuteLimit: any(embeddingMaxRequestTokens <= embeddingTokensPerMinute)
+    tokenRateWithinDeploymentCapacity: any(embeddingTokensPerMinute <= openAiDeploymentCapacity * 1000)
+  }
+}
+
 module containerRegistry 'components/containerRegistry.bicep' = {
   name: 'container-registry'
   params: {
@@ -146,6 +207,19 @@ module storage 'components/storage.bicep' = {
   }
 }
 
+module azureOpenAi 'components/azureOpenAi.bicep' = if (deployAzureOpenAi) {
+  name: 'azure-openai'
+  params: {
+    name: names.outputs.openAiAccountName
+    location: openAiLocation
+    deploymentName: openAiEmbeddingDeploymentName
+    deploymentCapacity: openAiDeploymentCapacity
+    embeddingModelName: openAiEmbeddingModel
+    embeddingModelVersion: openAiEmbeddingModelVersion
+  }
+  dependsOn: [embeddingConfigurationValidation]
+}
+
 module appService 'components/appService.bicep' = {
   name: 'app-service'
   params: {
@@ -168,8 +242,31 @@ module appService 'components/appService.bicep' = {
     storageEventsAudience: storageEventsAudience
     storageEventsSenderApplicationId: storageEventsSenderApplicationId
     storageAccountResourceId: storage.outputs.id
+    enableEmbeddings: enableEmbeddings
+    embeddingSettings: (enableEmbeddings && deployAzureOpenAi)
+      ? {
+          endpoint: azureOpenAi!.outputs.endpoint
+          resourceId: azureOpenAi!.outputs.accountResourceId
+          deploymentName: azureOpenAi!.outputs.embeddingDeploymentName
+          model: azureOpenAi!.outputs.modelName
+          modelVersion: azureOpenAi!.outputs.modelVersion
+          dimensions: azureOpenAi!.outputs.dimensions
+          requestsPerMinute: embeddingRequestsPerMinute
+          tokensPerMinute: embeddingTokensPerMinute
+          maxRequestTokens: embeddingMaxRequestTokens
+        }
+      : null
   }
-  dependsOn: [storageEventConfigurationValidation]
+  dependsOn: [storageEventConfigurationValidation, embeddingConfigurationValidation]
+}
+
+module openAiAccess 'components/openAiAccess.bicep' = if (deployAzureOpenAi) {
+  name: 'openai-access'
+  params: {
+    accountName: azureOpenAi!.outputs.accountName
+    principalId: appService.outputs.managedIdentityPrincipalId
+    openAiUserRoleDefinitionId: roles.outputs.openAiUserRoleDefinitionId
+  }
 }
 
 module storageAccess 'components/storageAccess.bicep' = {
@@ -217,6 +314,10 @@ output sqlDatabaseName string = sqlDatabase.outputs.databaseName
 output storageAccountName string = storage.outputs.name
 output blobStorageAccountUrl string = storage.outputs.blobServiceUrl
 output apiManagedIdentityPrincipalId string = appService.outputs.managedIdentityPrincipalId
+output openAiAccountName string = deployAzureOpenAi ? azureOpenAi!.outputs.accountName : ''
+output openAiAccountResourceId string = deployAzureOpenAi ? azureOpenAi!.outputs.accountResourceId : ''
+output openAiEndpoint string = deployAzureOpenAi ? azureOpenAi!.outputs.endpoint : ''
+output openAiEmbeddingDeploymentName string = deployAzureOpenAi ? azureOpenAi!.outputs.embeddingDeploymentName : ''
 output eventGridDeadLetterStorageAccountName string = (enableStorageEventWebhook || deployStorageEventSubscription)
   ? eventGridDeadLetterStorage!.outputs.name
   : ''

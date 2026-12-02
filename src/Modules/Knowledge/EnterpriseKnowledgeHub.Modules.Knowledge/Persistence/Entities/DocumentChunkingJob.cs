@@ -2,8 +2,8 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 
 public enum DocumentChunkingStatus { Pending, Processing, Completed, Failed, DeadLetter }
 
-// A durable operation and immutable result set for one extraction and configuration.
-public sealed class DocumentChunking
+// Tracks chunking for one extraction and configuration. Once completed, its ID identifies the published chunk set.
+public sealed class DocumentChunkingJob
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OrganizationId { get; set; }
@@ -13,6 +13,7 @@ public sealed class DocumentChunking
     public string FormatId { get; set; } = string.Empty;
     public string ChunkerVersion { get; set; } = string.Empty;
     public string ConfigurationKey { get; set; } = string.Empty;
+    public string? DocumentTitle { get; set; }
     public int TargetTokens { get; set; }
     public int MaxTokens { get; set; }
     public int OverlapTokens { get; set; }

@@ -88,7 +88,8 @@ system instructions.
 3.2 Azure SQL Knowledge Retrieval
 The planned MVP uses Azure SQL for chunk/vector storage and similarity queries,
 replacing the earlier Azure AI Search plan to avoid a separate search service.
-Vector storage/retrieval remain future slices.
+The [document embedding stage](DocumentEmbeddings.md) stores native SQL vectors.
+Retrieval remains a future slice.
 Responsibilities:
 persisting knowledge fragments and their vectors,
 vector similarity search,
@@ -166,7 +167,8 @@ Return Response + Sources
 5. Knowledge Ingestion Pipeline
 Documents become available for AI through an ingestion process.
 MVP pipeline (upload/basic verification and Markdown extraction are implemented;
-PDF extraction, embeddings, and retrieval remain planned; Markdown chunking is implemented):
+PDF extraction and retrieval remain planned; Markdown chunking and format-independent
+embedding generation are implemented):
 PDF or Markdown Upload
 
     |

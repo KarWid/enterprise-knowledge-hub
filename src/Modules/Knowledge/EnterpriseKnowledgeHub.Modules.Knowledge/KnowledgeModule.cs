@@ -1,10 +1,12 @@
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace EnterpriseKnowledgeHub.Modules.Knowledge;
 
@@ -22,6 +24,7 @@ public static class KnowledgeModule
         AddDocumentUpload(services, configuration);
         AddDocumentTextExtraction(services, configuration);
         AddDocumentChunking(services, configuration);
+        AddDocumentEmbeddings(services, configuration);
         AddPersistence(services, configuration, connectionStringName);
 
         return services;
@@ -90,6 +93,24 @@ public static class KnowledgeModule
         services.AddScoped<IDocumentChunkingQueue, DocumentChunkingQueue>();
         services.AddScoped<IDocumentChunkingProcessor, DocumentChunkingProcessor>();
         services.AddScoped<DocumentChunkingStatusResolver>();
+    }
+
+    private static void AddDocumentEmbeddings(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<IValidateOptions<EmbeddingOptions>, EmbeddingOptionsValidator>();
+        services.AddOptions<EmbeddingOptions>()
+            .Bind(configuration.GetSection(EmbeddingOptions.SectionName))
+            .ValidateOnStart();
+
+        services.AddOptions<DocumentEmbeddingWorkerOptions>()
+            .Bind(configuration.GetSection(DocumentEmbeddingWorkerOptions.SectionName))
+            .Validate(options => options.IsValid(), "Invalid document embedding worker timing, concurrency, lease, retry or retention.")
+            .ValidateOnStart();
+
+        services.AddScoped<IEmbeddingJobScheduler, EmbeddingJobScheduler>();
+        services.AddScoped<IEmbeddingJobStore, EmbeddingJobStore>();
+        services.AddScoped<DocumentEmbeddingProcessor>();
+        services.AddSingleton<EmbeddingInputBuilder>();
     }
 
     private static void AddPersistence(

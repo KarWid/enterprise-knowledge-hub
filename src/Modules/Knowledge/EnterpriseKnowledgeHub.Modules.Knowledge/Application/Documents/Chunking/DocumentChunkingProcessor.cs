@@ -11,7 +11,7 @@ internal sealed class DocumentChunkingProcessor(
     DocumentChunkerRegistry chunkers,
     IOptions<DocumentChunkingOptions> options) : IDocumentChunkingProcessor
 {
-    public async Task ProcessAsync(DocumentChunking work, CancellationToken cancellationToken)
+    public async Task ProcessAsync(DocumentChunkingJob work, CancellationToken cancellationToken)
     {
         var format = DocumentFormat.FromId(work.FormatId);
         if (format is null)

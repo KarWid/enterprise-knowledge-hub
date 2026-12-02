@@ -21,6 +21,18 @@ param storageEventsTenantId string
 param storageEventsAudience string
 param storageEventsSenderApplicationId string
 param storageAccountResourceId string
+param enableEmbeddings bool
+param embeddingSettings {
+  endpoint: string
+  resourceId: string
+  deploymentName: string
+  model: string
+  modelVersion: string
+  dimensions: int
+  requestsPerMinute: int
+  tokensPerMinute: int
+  maxRequestTokens: int
+}?
 
 resource containerRegistry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: containerRegistryName
@@ -65,7 +77,7 @@ resource apiApp 'Microsoft.Web/sites@2024-04-01' = {
 resource apiAppSettings 'Microsoft.Web/sites/config@2024-04-01' = {
   parent: apiApp
   name: 'appsettings'
-  properties: {
+  properties: union({
     ASPNETCORE_ENVIRONMENT: 'Production'
     ASPNETCORE_URLS: 'http://+:8080'
     WEBSITES_PORT: '8080'
@@ -93,10 +105,21 @@ resource apiAppSettings 'Microsoft.Web/sites/config@2024-04-01' = {
     StorageEvents__RequiredRole: 'AzureEventGridSecureWebhookSubscriber'
     StorageEvents__ExpectedSource: storageAccountResourceId
     DocumentUploadWorker__Enabled: 'true'
+    AI__Embeddings__Enabled: string(enableEmbeddings)
     // In Azure, Active Directory Default resolves to this App Service's
     // system-assigned managed identity. No SQL password is configured.
     ConnectionStrings__EnterpriseKnowledgeHubDbConnectionString: 'Server=tcp:${sqlServerFullyQualifiedDomainName},1433;Initial Catalog=${sqlDatabaseName};Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;'
-  }
+  }, embeddingSettings == null ? {} : {
+    AI__Embeddings__Endpoint: embeddingSettings!.endpoint
+    AI__Embeddings__ResourceId: embeddingSettings!.resourceId
+    AI__Embeddings__DeploymentName: embeddingSettings!.deploymentName
+    AI__Embeddings__Model: embeddingSettings!.model
+    AI__Embeddings__ModelVersion: embeddingSettings!.modelVersion
+    AI__Embeddings__Dimensions: string(embeddingSettings!.dimensions)
+    AI__Embeddings__RequestsPerMinute: string(embeddingSettings!.requestsPerMinute)
+    AI__Embeddings__TokensPerMinute: string(embeddingSettings!.tokensPerMinute)
+    AI__Embeddings__MaxRequestTokens: string(embeddingSettings!.maxRequestTokens)
+  })
 }
 
 resource apiAcrPullRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {

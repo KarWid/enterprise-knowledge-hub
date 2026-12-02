@@ -476,7 +476,7 @@ public sealed class DocumentTextExtractionTests
         Assert.Equal("Completed", result.TextExtraction!.Status);
         Assert.Null(result.Chunking);
         Assert.Equal(1, commandCounter.ReaderCommands);
-        Assert.DoesNotContain(commandCounter.CommandTexts, sql => sql.Contains("DocumentChunkings", StringComparison.Ordinal));
+        Assert.DoesNotContain(commandCounter.CommandTexts, sql => sql.Contains("DocumentChunkingJobs", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -514,7 +514,7 @@ public sealed class DocumentTextExtractionTests
         else
         {
             Assert.Null(result.Chunking);
-            Assert.DoesNotContain(commandCounter.CommandTexts, sql => sql.Contains("DocumentChunkings", StringComparison.Ordinal));
+            Assert.DoesNotContain(commandCounter.CommandTexts, sql => sql.Contains("DocumentChunkingJobs", StringComparison.Ordinal));
         }
 
         Assert.Equal(1, commandCounter.ReaderCommands);
@@ -556,7 +556,7 @@ public sealed class DocumentTextExtractionTests
         else
         {
             Assert.Null(result.Chunking);
-            Assert.DoesNotContain(commandCounter.CommandTexts, sql => sql.Contains("DocumentChunkings", StringComparison.Ordinal));
+            Assert.DoesNotContain(commandCounter.CommandTexts, sql => sql.Contains("DocumentChunkingJobs", StringComparison.Ordinal));
         }
 
         Assert.Equal(1, commandCounter.ReaderCommands);

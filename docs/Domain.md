@@ -190,7 +190,8 @@ The application must validate organization ownership for every document operatio
 Knowledge represents information derived from organization-owned sources.
 The planned MVP derives knowledge from uploaded PDF and Markdown documents.
 Upload verification supports both. Markdown extraction and chunking are implemented;
-PDF extraction, embeddings, and retrieval remain planned.
+PDF extraction and retrieval remain planned. Embeddings consume persisted chunk
+sets through the format-independent stage documented in [Document embeddings](DocumentEmbeddings.md).
 Conceptually:
 Document
    ↓

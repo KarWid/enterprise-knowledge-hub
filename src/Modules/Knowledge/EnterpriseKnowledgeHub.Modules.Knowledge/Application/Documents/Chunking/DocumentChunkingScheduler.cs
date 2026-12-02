@@ -28,7 +28,7 @@ internal sealed class DocumentChunkingScheduler(
                 .Where(extraction => db.Documents.Any(document => document.Id == extraction.DocumentId &&
                     document.OrganizationId == extraction.OrganizationId && document.Status == DocumentStatus.Uploaded &&
                     document.ValidatedETag == extraction.SourceETag))
-                .Where(extraction => !db.DocumentChunkings.Any(chunking => chunking.ExtractionId == extraction.Id && chunking.ConfigurationKey == key))
+                .Where(extraction => !db.DocumentChunkingJobs.Any(chunking => chunking.ExtractionId == extraction.Id && chunking.ConfigurationKey == key))
                 .OrderBy(extraction => extraction.CompletedAt)
                 .Select(extraction => new { extraction.Id, extraction.OrganizationId, extraction.DocumentId, extraction.SourceETag })
                 .Take(workerOptions.Value.BatchSize)
@@ -37,7 +37,7 @@ internal sealed class DocumentChunkingScheduler(
             foreach (var source in sources)
             {
                 var now = clock.GetUtcNow().UtcDateTime;
-                var work = new DocumentChunking
+                var work = new DocumentChunkingJob
                 {
                     OrganizationId = source.OrganizationId, 
                     DocumentId = source.DocumentId, 
@@ -56,7 +56,7 @@ internal sealed class DocumentChunkingScheduler(
                     Status = DocumentChunkingStatus.Pending
                 };
 
-                db.DocumentChunkings.Add(work);
+                db.DocumentChunkingJobs.Add(work);
                 
                 try
                 {
@@ -65,7 +65,7 @@ internal sealed class DocumentChunkingScheduler(
                 catch (DbUpdateException)
                 {
                     db.Entry(work).State = EntityState.Detached;
-                    if (!await db.DocumentChunkings.AnyAsync(item => item.ExtractionId == source.Id && item.ConfigurationKey == key, cancellationToken))
+                    if (!await db.DocumentChunkingJobs.AnyAsync(item => item.ExtractionId == source.Id && item.ConfigurationKey == key, cancellationToken))
                     {
                         throw;
                     }

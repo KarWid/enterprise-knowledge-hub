@@ -58,11 +58,11 @@ internal sealed class GetDocumentChunksQueryHandler(
         return new DocumentChunksResult(items, chunkCount, request.Offset, hasMore);
     }
 
-    private IQueryable<DocumentChunking> GetEligibleChunkings(Guid organizationId, Guid documentId)
+    private IQueryable<DocumentChunkingJob> GetEligibleChunkings(Guid organizationId, Guid documentId)
     {
         var configurationKeys = status.CurrentConfigurationKeys();
 
-        return db.DocumentChunkings
+        return db.DocumentChunkingJobs
             .AsNoTracking()
             .Where(chunking => chunking.OrganizationId == organizationId && chunking.DocumentId == documentId)
             .Where(chunking => chunking.Status == DocumentChunkingStatus.Completed

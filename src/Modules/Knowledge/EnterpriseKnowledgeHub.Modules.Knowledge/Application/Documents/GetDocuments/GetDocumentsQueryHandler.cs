@@ -34,7 +34,7 @@ internal sealed class GetDocumentsQueryHandler(
         {
             var configurationKeys = chunkingStatusResolver.CurrentConfigurationKeys();
             projection = documentsQuery.SelectDocumentResults(db.DocumentTextExtractions.AsNoTracking(),
-                db.DocumentChunkings.AsNoTracking().Where(chunking => configurationKeys.Contains(chunking.ConfigurationKey)));
+                db.DocumentChunkingJobs.AsNoTracking().Where(chunking => configurationKeys.Contains(chunking.ConfigurationKey)));
         }
         else
         {
