@@ -86,15 +86,9 @@ retrieved knowledge context,
 system instructions.
 
 3.2 Azure SQL Knowledge Retrieval
-The planned MVP uses Azure SQL for chunk/vector storage and similarity queries,
-replacing the earlier Azure AI Search plan to avoid a separate search service.
-The [document embedding stage](DocumentEmbeddings.md) stores native SQL vectors.
-Retrieval remains a future slice.
-Responsibilities:
-persisting knowledge fragments and their vectors,
-vector similarity search,
-filtering by validated Organization and document access.
-The service allows the system to find relevant information before generating an answer.
+Azure SQL stores document chunks and native vectors. Knowledge uses those
+vectors to rank passages within the caller's authorized Organization.
+[Document embeddings](DocumentEmbeddings.md) · [Internal document retrieval](#7-internal-document-retrieval)
 
 3.3 Azure Storage
 Azure Storage is used for storing original documents.
@@ -166,9 +160,9 @@ Return Response + Sources
 
 5. Knowledge Ingestion Pipeline
 Documents become available for AI through an ingestion process.
-MVP pipeline (upload/basic verification and Markdown extraction are implemented;
-PDF extraction and retrieval remain planned; Markdown chunking and format-independent
-embedding generation are implemented):
+The MVP verifies PDF and Markdown uploads. Markdown supplies chunk sets for
+embedding and retrieval today. PDF extraction and chunking are planned.
+
 PDF or Markdown Upload
 
     |
@@ -273,26 +267,72 @@ Document:
 "The price of the enterprise plan is..."
 The system can identify the relationship even when wording differs.
 
-7. Knowledge Retrieval Abstraction
-The AI layer must not depend directly on documents.
-The system uses a knowledge retrieval abstraction:
-public interface IKnowledgeRetriever
-{
-    Task<IEnumerable<KnowledgeResult>> SearchAsync(
-        string query,
-        CancellationToken cancellationToken);
-}
+## 7. Internal document retrieval
 
-Possible implementations:
-DocumentKnowledgeRetriever
+Knowledge registers a scoped `IKnowledgeRetriever` from
+`EnterpriseKnowledgeHub.BuildingBlocks.Application.Knowledge`. Call it from an authenticated API
+request scope with an Organization selected through `X-Organization-Id`.
 
-DatabaseKnowledgeRetriever
+```csharp
+var passages = await knowledgeRetriever.SearchAsync(question, cancellationToken, limit: 5);
+```
 
-TranscriptKnowledgeRetriever
+The API resolves an active Organization membership and applies the
+`Knowledge.Search` policy before the embedding request or Knowledge SQL access.
+Organization owners, administrators, Knowledge Managers, and Employees can
+retrieve eligible passages in the Organization from their validated membership.
+The passages include text and source metadata so a future chat response can
+quote them. Direct document endpoints require `Documents.Read`.
 
-The MVP implements only document retrieval.
+The service trims the question and validates its length and token count. The
+input must fit within 65,536 UTF-16 code units and the configured
+`AI:Embeddings:MaxInputTokens`. Only the trimmed question goes to inference.
+Retrieval requires `AI:Embeddings:Enabled=true` and uses the configured Azure OpenAI
+deployment and its shared request and token rate budget. The document worker checks
+deployment metadata before claiming jobs. Retrieval relies on the deployment matching
+the configured model and version. When the deployment budget is exhausted,
+retrieval raises a transient `EmbeddingException` with a retry delay.
+[Document embedding configuration](DocumentEmbeddings.md#environment-variables)
 
-8. Prompt Architecture
+SQL applies Organization ownership and exact embedding profile matching. The
+document must be Uploaded with a validated ETag that matches its current,
+completed chunk set. A newer chunking job supersedes older sets as soon as it
+exists. An embedding completion receipt for the set and profile makes the
+vectors searchable and survives completed job cleanup.
+
+SQL computes exact cosine distance with `VECTOR_DISTANCE` and applies the
+result limit after the eligibility filters and ordering. Results are ordered by
+increasing distance, with chunk ID breaking ties. The default limit is 5, and
+callers can request 1–20 passages. Each result includes the document ID and
+title, chunk ID, optional section path, chunk text and distance. A search
+with zero eligible passages returns an empty list. [EF Core vector search](https://learn.microsoft.com/en-us/ef/core/providers/sql-server/vector-search#exact-search-with-vector_distance)
+
+Exact ranking computes distance for the eligible candidates, so its cost grows
+with their number. HTTP access, frontend integration, preview controls, answer
+generation, conversation history and question usage reporting are deferred.
+
+### Verify retrieval
+
+The default test run exercises request authorization, input validation
+and rate limiting with a fake embedding provider. Run the
+opt-in suite too to verify ranking, isolation, eligibility, profile matching
+and retention with native vectors.
+
+```powershell
+dotnet build EnterpriseKnowledgeHub.slnx
+dotnet test tests/Integration/EnterpriseKnowledgeHub.IntegrationTests --filter 'FullyQualifiedName~Retrieval'
+
+# Use an isolated SQL Server 2025 instance. The tests create and drop their databases.
+$env:EKH_TEST_SQLSERVER = '1'
+$env:EKH_TEST_SQLSERVER_INSTANCE = '(localdb)\YOUR-SQL2025-INSTANCE'
+dotnet test tests/Integration/EnterpriseKnowledgeHub.IntegrationTests --filter 'FullyQualifiedName~Retrieval|FullyQualifiedName~Embeddings'
+```
+
+The SQL tests use deterministic fake embeddings and run the actual retrieval
+query against the Knowledge migrations. They were verified on SQL Server 2025
+LocalDB 17.0.4025.3.
+
+## 8. Prompt Architecture
 Prompts are treated as application configuration, not hardcoded strings.
 The system should separate:
 System Instructions

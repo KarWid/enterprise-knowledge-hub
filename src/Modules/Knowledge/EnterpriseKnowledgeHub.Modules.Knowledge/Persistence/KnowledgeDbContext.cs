@@ -7,6 +7,8 @@ namespace EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 
 public sealed class KnowledgeDbContext(DbContextOptions<KnowledgeDbContext> options) : DbContext(options)
 {
+    internal DbContextOptions<KnowledgeDbContext> ContextOptions { get; } = options;
+
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<UploadInboxItem> UploadInbox => Set<UploadInboxItem>();
     public DbSet<DocumentTextExtraction> DocumentTextExtractions => Set<DocumentTextExtraction>();

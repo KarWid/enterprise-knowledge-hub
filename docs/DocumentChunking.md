@@ -2,8 +2,9 @@
 
 Completed Markdown extractions now produce durable, Organization-owned chunks in
 the existing Knowledge SQL database. Original blobs and full extracted text remain
-unchanged. [Embeddings](DocumentEmbeddings.md) run as a separate durable stage; a completed
-chunk set does not make a Document Ready. Retrieval remains planned.
+unchanged. Embeddings run as a separate durable stage. Internal retrieval uses
+current chunk sets after their embeddings complete.
+[Document embeddings](DocumentEmbeddings.md) · [Internal document retrieval](AI.md#7-internal-document-retrieval)
 
 ## Processing and persistence
 

@@ -90,7 +90,7 @@ public static class EnterpriseKnowledgeHubInfrastructureModule
 
             var clientOptions = new AzureOpenAIClientOptions
             {
-                // The worker owns the retry policy for inference requests.
+                // Inference callers handle retries according to their own execution model.
                 RetryPolicy = new ClientRetryPolicy(0),
                 NetworkTimeout = TimeSpan.FromSeconds(options.RequestTimeoutSeconds)
             };
@@ -103,6 +103,7 @@ public static class EnterpriseKnowledgeHubInfrastructureModule
             return client.GetEmbeddingClient(options.DeploymentName);
         });
 
+        services.AddSingleton(sp => new Lazy<EmbeddingClient>(() => sp.GetRequiredService<EmbeddingClient>()));
         services.AddSingleton<IEmbeddingTokenizer, EmbeddingTokenizer>();
         services.AddSingleton<IEmbeddingProvider, AzureOpenAIEmbeddingProvider>();
         services.AddHostedService<DocumentEmbeddingWorker>();

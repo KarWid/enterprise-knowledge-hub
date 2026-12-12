@@ -1,7 +1,9 @@
+using EnterpriseKnowledgeHub.BuildingBlocks.Application.Knowledge;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Retrieval;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -26,6 +28,8 @@ public static class KnowledgeModule
         AddDocumentChunking(services, configuration);
         AddDocumentEmbeddings(services, configuration);
         AddPersistence(services, configuration, connectionStringName);
+        services.AddScoped<IDocumentPassageSearch, DocumentPassageSearch>();
+        services.AddScoped<IKnowledgeRetriever, DocumentKnowledgeRetriever>();
 
         return services;
     }

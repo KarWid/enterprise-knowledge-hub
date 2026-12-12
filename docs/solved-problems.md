@@ -68,3 +68,58 @@ Relevant code:
 - `src/Web/src/services/api/requestHeaders.ts`
 - `src/Web/src/features/documents/services/useDocumentUpload.ts`
 - `src/Web/src/features/documents/services/useDocumentsPage.ts`
+
+## Project references and assembly dependency tests
+
+### Context and risk
+
+A `ProjectReference` in a `.csproj` adds a dependency to the build graph. The
+compiled DLL records the assembly references needed by its metadata and code.
+An unused project reference can therefore be absent from the DLL's assembly
+references. If code uses a type from a different assembly in a method signature,
+for example, that dependency is visible through `Assembly.GetReferencedAssemblies()`.
+[MSBuild project items](https://learn.microsoft.com/en-us/visualstudio/msbuild/common-msbuild-project-items#projectreference) · [Assembly references in .NET](https://learn.microsoft.com/en-us/dotnet/api/system.reflection.assembly.getreferencedassemblies?view=net-10.0)
+
+### Implemented solution
+
+The architecture tests discover production projects from the solution and check
+the `ProjectReference` entries declared in their project files. This caught an
+unused reference from `EnterpriseKnowledgeHub.Application` to
+`EnterpriseKnowledgeHub.Contracts`, which was removed. The production API host
+owns the reference to API contracts. [ProjectReferenceTests.cs](../tests/Architecture/EnterpriseKnowledgeHub.ArchitectureTests/ProjectReferenceTests.cs)
+
+### Interview explanation
+
+"I checked project files because our architecture rule applies as soon as someone
+declares a dependency. An assembly-based check would flag the dependency once
+the compiled code references a type from the other project. The project-file
+test caught an unused dependency before any code used it."
+
+## Separate permissions for knowledge search and document access
+
+### Context and risk
+
+The first generated retrieval implementation checked `Documents.Read` before
+embedding a question. That policy covers direct access to document endpoints
+and excludes the `Employee` role. As a result, employees with an active
+Organization membership could not search for passages to cite in chat.
+
+### Implemented solution
+
+Retrieval now checks `Knowledge.Search`. Organization owners, administrators,
+Knowledge Managers, and Employees can retrieve eligible passage text and source
+metadata within their authorized Organization. The service validates active
+membership before embedding the question, and SQL scopes retrieval to that
+Organization. Direct document endpoints require `Documents.Read`.
+[Knowledge search authorization](../src/Api/EnterpriseKnowledgeHub.Api/Authorization/KnowledgeSearchAccessService.cs)
+
+Tests verify that an Employee receives passage text from their Organization,
+gets denied when selecting an Organization they do not belong to, and receives
+`403 Forbidden` from the document list endpoint.
+
+### Interview explanation
+
+"The first version reused the document read policy for knowledge search.
+I separated the two permissions so employees could retrieve passages to cite
+in chat while direct document access stayed restricted. I verified the role
+behavior and Organization isolation with integration tests."

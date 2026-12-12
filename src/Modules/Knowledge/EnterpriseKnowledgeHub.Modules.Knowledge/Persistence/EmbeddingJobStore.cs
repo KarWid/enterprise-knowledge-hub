@@ -419,6 +419,8 @@ internal sealed class EmbeddingJobStore(
 
     public async Task<DateTime?> ReserveRateAsync(int tokens, CancellationToken ct)
     {
+        // Keep the rate transaction and its retries independent of the caller's tracked changes.
+        await using var rateDb = new KnowledgeDbContext(db.ContextOptions);
         var now = clock.GetUtcNow().UtcDateTime;
         var start = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc);
         var key = Convert.ToHexString(SHA256.HashData(
@@ -430,12 +432,12 @@ internal sealed class EmbeddingJobStore(
 
             try
             {
-                // Keep the rate check and update in one transaction across all workers.
-                await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                // Keep the rate check and update in one transaction across callers.
+                await using var tx = await rateDb.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
                 // Include the previous minute in full. This conservatively bounds every rolling
                 // 60-second interval, including requests straddling a calendar-minute boundary.
-                var windows = await db.EmbeddingDeploymentWindows
+                var windows = await rateDb.EmbeddingDeploymentWindows
                     .Where(x =>
                         x.DeploymentKey == key &&
                         x.WindowStartUtc >= start.AddMinutes(-1) &&
@@ -451,7 +453,7 @@ internal sealed class EmbeddingJobStore(
                         WindowStartUtc = start
                     };
 
-                    db.EmbeddingDeploymentWindows.Add(record);
+                    rateDb.EmbeddingDeploymentWindows.Add(record);
                 }
 
                 if (windows.Sum(x => x.Requests) >= options.Value.RequestsPerMinute ||
@@ -463,7 +465,7 @@ internal sealed class EmbeddingJobStore(
                 record.Requests++;
                 record.Tokens += tokens;
 
-                await db.SaveChangesAsync(ct);
+                await rateDb.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
                 
                 return null;
@@ -474,8 +476,8 @@ internal sealed class EmbeddingJobStore(
             }
             finally
             {
-                // A retry must reload the rate windows, including any changes committed by another worker.
-                db.ChangeTracker.Clear();
+                // A retry must reload the rate windows, including changes committed by other callers.
+                rateDb.ChangeTracker.Clear();
             }
         }
     }

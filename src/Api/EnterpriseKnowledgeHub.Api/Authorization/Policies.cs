@@ -8,4 +8,9 @@ public static class Policies
         public const string Upload = "Documents.Upload";
         public const string Diagnostics = "Documents.Diagnostics";
     }
+
+    public static class Knowledge
+    {
+        public const string Search = "Knowledge.Search";
+    }
 }

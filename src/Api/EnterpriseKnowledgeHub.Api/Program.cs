@@ -11,6 +11,7 @@ using EnterpriseKnowledgeHub.Infrastructure;
 using EnterpriseKnowledgeHub.Modules.Identity;
 using EnterpriseKnowledgeHub.Modules.Knowledge;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Retrieval;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi;
@@ -94,19 +95,28 @@ static void ConfigureAuthorization(WebApplicationBuilder builder)
             policy => policy
                 .RequireAuthenticatedUser()
                 .AddRequirements(DocumentAccessRequirement.Read));
+        
         options.AddPolicy(
             Policies.Documents.Upload,
             policy => policy
                 .RequireAuthenticatedUser()
                 .AddRequirements(DocumentAccessRequirement.Upload));
+        
         options.AddPolicy(
             Policies.Documents.Diagnostics,
             policy => policy
                 .RequireAuthenticatedUser()
                 .AddRequirements(DocumentAccessRequirement.Diagnostics));
+
+        options.AddPolicy(
+            Policies.Knowledge.Search,
+            policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(DocumentAccessRequirement.KnowledgeSearch));
     });
     builder.Services.AddScoped<IAuthorizationHandler, DocumentAccessAuthorizationHandler>();
     builder.Services.AddScoped<IDocumentDiagnosticsAccessService, DocumentDiagnosticsAccessService>();
+    builder.Services.AddScoped<IKnowledgeSearchAccessService, KnowledgeSearchAccessService>();
 }
 
 static void ConfigureControllers(WebApplicationBuilder builder)

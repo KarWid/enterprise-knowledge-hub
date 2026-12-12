@@ -4,6 +4,14 @@
 
 - [x] Hide document preview actions when diagnostics access is denied. The action menu uses the optional chunking metadata as the current full diagnostics view marker. Content preview additionally requires completed extraction; chunk preview requires completed chunking. Backend policy checks remain authoritative.
 
+- [ ] Report embedding token usage per Organization. Sum Azure-reported input
+  tokens once per provider request, including retries that report usage.
+  Deduplicate repeated writes for the same request ID and show attempts with
+  missing usage as unknown. Each retry can consume a new local rate-limit
+  reservation. Keep those token estimates separate from reported usage, and
+  use Azure Cost Management for billed costs.
+  [Document embedding token statistics](DocumentEmbeddings.md#token-statistics)
+
 - [ ] Put Azure OpenAI behind a private endpoint for production. Connect App Service to the virtual network for outbound traffic and link the `privatelink.openai.azure.com` private DNS zone so the existing OpenAI hostname resolves privately. Verify that the API can generate embeddings over the private connection using its managed identity, then disable public network access on the OpenAI account. [Azure OpenAI private networking](https://learn.microsoft.com/en-us/azure/ai-services/cognitive-services-virtual-networks)
 
   **Video talking point** — “The demo API calls Azure OpenAI over its public endpoint and authenticates with its managed identity. In production, I’d route that same call over a private Azure network and turn off public access to the OpenAI account.”

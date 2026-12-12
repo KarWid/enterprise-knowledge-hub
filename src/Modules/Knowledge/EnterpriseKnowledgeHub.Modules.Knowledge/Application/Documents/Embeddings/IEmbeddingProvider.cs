@@ -4,7 +4,7 @@ public sealed record IndexedEmbedding(int Index, ReadOnlyMemory<float> Vector);
 
 public interface IEmbeddingProvider
 {
-    /// <summary>Checks deployment readiness before the worker claims jobs.</summary>
+    /// <summary>Verifies the deployment matches the configured embedding profile.</summary>
     /// <exception cref="EmbeddingDeploymentException">The deployment failed a readiness check.</exception>
     Task ValidateDeploymentAsync(CancellationToken cancellationToken);
     Task<EmbeddingBatchResult> GenerateAsync(IReadOnlyList<string> inputs, CancellationToken cancellationToken);
