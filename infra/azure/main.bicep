@@ -91,6 +91,29 @@ param embeddingTokensPerMinute int = 20000
 @maxValue(300000)
 param embeddingMaxRequestTokens int = 16000
 
+@description('Chat deployment alias. Leave empty to disable chat. Use an existing alias or supply a model and version to deploy it.')
+@maxLength(64)
+param openAiChatDeploymentName string = ''
+
+@description('Azure OpenAI chat model that supports structured outputs with the API client.')
+param openAiChatModel string = ''
+
+@description('Exact chat model version for the EU Data Zone Standard deployment.')
+param openAiChatModelVersion string = ''
+
+@description('Chat model deployment capacity in Azure SKU capacity units.')
+@minValue(1)
+param openAiChatDeploymentCapacity int = 10
+
+@description('Maximum number of output tokens per chat completion.')
+@minValue(1)
+param chatMaxOutputTokenCount int = 1024
+
+var chatDeploymentName = trim(openAiChatDeploymentName)
+var chatModel = trim(openAiChatModel)
+var chatModelVersion = trim(openAiChatModelVersion)
+var configureChat = !empty(chatDeploymentName) || !empty(chatModel) || !empty(chatModelVersion)
+
 @description('Workforce Microsoft Entra tenant ID associated with the Azure subscription and Azure SQL server.')
 param sqlEntraTenantId string
 
@@ -160,6 +183,15 @@ module embeddingConfigurationValidation 'properties/embeddingConfigurationValida
   }
 }
 
+module chatConfigurationValidation 'properties/chatConfigurationValidation.bicep' = if (configureChat) {
+  name: 'chat-configuration-validation'
+  params: {
+    embeddingsConfigured: any(deployAzureOpenAi && enableEmbeddings)
+    distinctDeploymentName: any(!empty(chatDeploymentName) && toLower(chatDeploymentName) != toLower(openAiEmbeddingDeploymentName))
+    modelAndVersionPaired: any(empty(chatModel) == empty(chatModelVersion))
+  }
+}
+
 module containerRegistry 'components/containerRegistry.bicep' = {
   name: 'container-registry'
   params: {
@@ -216,8 +248,16 @@ module azureOpenAi 'components/azureOpenAi.bicep' = if (deployAzureOpenAi) {
     deploymentCapacity: openAiDeploymentCapacity
     embeddingModelName: openAiEmbeddingModel
     embeddingModelVersion: openAiEmbeddingModelVersion
+    chatDeployment: (configureChat && !empty(chatModel))
+      ? {
+          name: chatDeploymentName
+          model: chatModel
+          version: chatModelVersion
+          capacity: openAiChatDeploymentCapacity
+        }
+      : null
   }
-  dependsOn: [embeddingConfigurationValidation]
+  dependsOn: [embeddingConfigurationValidation, chatConfigurationValidation]
 }
 
 module appService 'components/appService.bicep' = {
@@ -256,8 +296,10 @@ module appService 'components/appService.bicep' = {
           maxRequestTokens: embeddingMaxRequestTokens
         }
       : null
+    chatDeploymentName: deployAzureOpenAi && !empty(chatModel) ? azureOpenAi!.outputs.chatDeploymentName : chatDeploymentName
+    chatMaxOutputTokenCount: chatMaxOutputTokenCount
   }
-  dependsOn: [storageEventConfigurationValidation, embeddingConfigurationValidation]
+  dependsOn: [storageEventConfigurationValidation, embeddingConfigurationValidation, chatConfigurationValidation]
 }
 
 module openAiAccess 'components/openAiAccess.bicep' = if (deployAzureOpenAi) {

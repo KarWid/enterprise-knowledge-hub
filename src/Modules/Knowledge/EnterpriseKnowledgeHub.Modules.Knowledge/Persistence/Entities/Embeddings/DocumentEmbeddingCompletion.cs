@@ -1,6 +1,6 @@
 namespace EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 
-// The scheduler uses this record to skip chunk sets whose successful jobs have been cleaned up.
+// The scheduler and retrieval use this receipt after completed job history is cleaned up.
 public sealed class DocumentEmbeddingCompletion
 {
     public Guid OrganizationId { get; set; }

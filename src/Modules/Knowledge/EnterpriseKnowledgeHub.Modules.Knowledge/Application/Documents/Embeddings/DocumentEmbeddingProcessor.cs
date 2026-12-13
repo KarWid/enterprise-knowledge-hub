@@ -77,12 +77,7 @@ public sealed class DocumentEmbeddingProcessor(
             // Azure may report token usage even when the returned vectors fail validation.
             await store.RecordUsageAsync(job, requestId, batch.InputTokens, batch.ProviderRequestId);
 
-            if (batch.ValidationError is not null)
-            {
-                throw new EmbeddingException(batch.ValidationError, false);
-            }
-
-            ValidateResponse(batch.Vectors, inputs.Count, options.Value.Dimensions);
+            batch.Validate(inputs.Count, options.Value.Dimensions);
             ct.ThrowIfCancellationRequested();
 
             // The document could have been deleted or re-chunked during the Azure call.
@@ -125,37 +120,6 @@ public sealed class DocumentEmbeddingProcessor(
         if (verifiedChunkCount != source.ExpectedChunks)
         {
             throw new EmbeddingException("chunk_set_count_mismatch", false);
-        }
-    }
-
-    internal static void ValidateResponse(IReadOnlyList<IndexedEmbedding> items, int expected, int dimensions)
-    {
-        if (items.Count != expected)
-        {
-            throw new EmbeddingException("invalid_response_count", false);
-        }
-
-        // The store maps each vector to an input by index. Every input must have exactly one valid index.
-        var indexes = new HashSet<int>();
-        foreach (var item in items)
-        {
-            if (item.Index < 0 || item.Index >= expected || !indexes.Add(item.Index))
-            {
-                throw new EmbeddingException("invalid_response_indexes", false);
-            }
-
-            if (item.Vector.Length != dimensions)
-            {
-                throw new EmbeddingException("invalid_response_dimensions", false);
-            }
-
-            foreach (var value in item.Vector.Span)
-            {
-                if (!float.IsFinite(value))
-                {
-                    throw new EmbeddingException("non_finite_vector", false);
-                }
-            }
         }
     }
 }

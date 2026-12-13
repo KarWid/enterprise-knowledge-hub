@@ -21,6 +21,15 @@ public sealed class DocumentAccessRequirement(IReadOnlySet<string> allowedRoles)
 
     public static readonly DocumentAccessRequirement Read = new(DocumentManagementRoles);
 
+    public static readonly DocumentAccessRequirement KnowledgeSearch = new(
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            nameof(OrganizationRole.OrganizationOwner),
+            nameof(OrganizationRole.OrganizationAdmin),
+            nameof(OrganizationRole.KnowledgeManager),
+            nameof(OrganizationRole.Employee)
+        });
+
     public static readonly DocumentAccessRequirement Upload = new(DocumentUploadManagementRoles);
 
     public static readonly DocumentAccessRequirement Diagnostics = new(

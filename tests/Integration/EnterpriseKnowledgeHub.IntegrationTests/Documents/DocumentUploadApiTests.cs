@@ -350,12 +350,14 @@ public sealed class DocumentUploadApiTests
 
     [Theory]
     // No signed-in identity: authentication challenges the request with 401.
-    [InlineData(false, "OrganizationOwner", HttpStatusCode.Unauthorized)]
+    [InlineData(false, "OrganizationOwner", HttpStatusCode.Unauthorized, "/api/documents/upload-capabilities")]
     // A signed-in Employee lacks the role required by the Documents.Read policy: 403.
-    [InlineData(true, "Employee", HttpStatusCode.Forbidden)]
+    [InlineData(true, "Employee", HttpStatusCode.Forbidden, "/api/documents/upload-capabilities")]
+    [InlineData(true, "Employee", HttpStatusCode.Forbidden, "/api/documents")]
     // A signed-in user without an authorized Organization membership is also denied: 403.
-    [InlineData(true, null, HttpStatusCode.Forbidden)]
-    public async Task CapabilitiesRequireAuthenticationAndDocumentReadAccess(bool signedIn, string? role, HttpStatusCode expected)
+    [InlineData(true, null, HttpStatusCode.Forbidden, "/api/documents/upload-capabilities")]
+    public async Task DocumentReadEndpointsRequireAuthenticationAndDocumentReadAccess(
+        bool signedIn, string? role, HttpStatusCode expected, string endpoint)
     {
         // Arrange
         using var storageFactory = new StorageWebhookFactory();
@@ -367,7 +369,7 @@ public sealed class DocumentUploadApiTests
         }
 
         // Act
-        using var response = await client.GetAsync("/api/documents/upload-capabilities");
+        using var response = await client.GetAsync(endpoint);
 
         // Assert
         // Exercise the API authentication/authorization pipeline for each denied-access case.

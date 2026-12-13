@@ -2,10 +2,8 @@
 
 Markdown (`.md`) uploads now produce durable extracted text in Azure SQL.
 PDF uploads still verify, but PDF extraction is disabled and no PDF extractor is
-registered. Markdown [chunking](DocumentChunking.md) is a separate durable stage;
-embeddings and retrieval remain future slices. The agreed MVP retrieval backend
-is Azure SQL with chunk-owned vectors, replacing the earlier
-Azure AI Search plan.
+registered. Markdown extraction feeds durable chunking and embedding stages in
+Azure SQL. [Document chunking](DocumentChunking.md) · [Internal document retrieval](AI.md#7-internal-document-retrieval)
 
 ## Processing and ownership
 

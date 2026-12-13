@@ -171,7 +171,7 @@ Response DTOs,
 external-facing data models.
 Contracts do not contain domain logic.
 Contracts do not reference domain entities.
-They form a stable communication boundary between the API, modules, workers, and the frontend.
+They form the external API contract. Shared application interfaces and their data types live in BuildingBlocks.
 
 CQRS
 The application layer uses CQRS implemented with the source-generated Mediator library.
@@ -306,10 +306,10 @@ Retrieval must be organization-aware.
 The AI layer must never be allowed to retrieve data belonging to another organization.
 
 14. Azure SQL Vector Retrieval
-The MVP will store chunks and vectors in the existing Azure SQL database, replacing
-the earlier Azure AI Search plan to avoid a separate search service. Vector storage
-and retrieval are not implemented in the extraction slice. The application must
-enforce Organization/document access in SQL before supplying chunks to Azure OpenAI.
+Knowledge stores chunks and vectors in the existing Azure SQL database. The internal
+retriever validates Organization membership and the `Knowledge.Search` policy
+before embedding the question. SQL ranks eligible passages in that Organization.
+[Internal document retrieval](AI.md#7-internal-document-retrieval)
 Planned ownership/source metadata includes:
 OrganizationId
 DocumentId

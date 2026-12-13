@@ -7,7 +7,8 @@ using Azure.Core;
 using EnterpriseKnowledgeHub.Infrastructure.Embeddings;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
 using Microsoft.Extensions.Options;
-using Xunit.Sdk;
+using OpenAI.Embeddings;
+using static EnterpriseKnowledgeHub.IntegrationTests.AssertionMessages;
 
 namespace EnterpriseKnowledgeHub.IntegrationTests.Embeddings;
 
@@ -292,31 +293,6 @@ public sealed class AzureEmbeddingAdapterTests
         Assert.True(error.Transient, "A metadata timeout should be safe to retry.");
     }
 
-    // Keep xUnit's expected and actual output alongside the reason for the assertion.
-    private static void AssertWithMessage(string message, Action assertion)
-    {
-        try
-        {
-            assertion();
-        }
-        catch (XunitException exception)
-        {
-            throw new XunitException($"{message}{Environment.NewLine}{exception.Message}", exception);
-        }
-    }
-
-    private static async Task<T> AssertWithMessageAsync<T>(string message, Func<Task<T>> assertion)
-    {
-        try
-        {
-            return await assertion();
-        }
-        catch (XunitException exception)
-        {
-            throw new XunitException($"{message}{Environment.NewLine}{exception.Message}", exception);
-        }
-    }
-
     private static AzureOpenAIEmbeddingProvider Create(HttpClient http)
     {
         // Use the real SDK with a fake transport and credential so the test can inspect outbound requests.
@@ -338,7 +314,7 @@ public sealed class AzureEmbeddingAdapterTests
         };
 
         return new AzureOpenAIEmbeddingProvider(
-            client.GetEmbeddingClient(options.DeploymentName),
+            new Lazy<EmbeddingClient>(() => client.GetEmbeddingClient(options.DeploymentName)),
             credential,
             new Factory(http),
             Options.Create(options));

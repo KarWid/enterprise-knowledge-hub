@@ -13,11 +13,17 @@ public sealed class DocumentAccessAuthorizationHandler(IOrganizationAccessServic
     {
         try
         {
+            var scope = context.Resource as KnowledgeSearchAccessService.AuthorizationScope;
             var membership = await organizationAccessService
-                .GetCurrentOrganizationMembershipAsync(CancellationToken.None);
+                .GetCurrentOrganizationMembershipAsync(scope?.CancellationToken ?? CancellationToken.None);
 
             if (requirement.Allows(membership.Role))
             {
+                if (scope is not null)
+                {
+                    scope.OrganizationId = membership.OrganizationId;
+                }
+
                 context.Succeed(requirement);
             }
         }

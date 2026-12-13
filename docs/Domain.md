@@ -189,9 +189,9 @@ The application must validate organization ownership for every document operatio
 10. Knowledge
 Knowledge represents information derived from organization-owned sources.
 The planned MVP derives knowledge from uploaded PDF and Markdown documents.
-Upload verification supports both. Markdown extraction and chunking are implemented;
-PDF extraction and retrieval remain planned. Embeddings consume persisted chunk
-sets through the format-independent stage documented in [Document embeddings](DocumentEmbeddings.md).
+Upload verification supports both. Markdown extraction and chunking supply
+persisted chunk sets for embeddings and internal retrieval. PDF extraction and
+chunking are planned. [Document embeddings](DocumentEmbeddings.md) · [Internal document retrieval](AI.md#7-internal-document-retrieval)
 Conceptually:
 Document
    ↓
@@ -211,8 +211,9 @@ completion/failure leaves the Document Uploaded and never triggers original clea
 Chunk sets are derived from exact completed extractions and versioned configuration.
 Their ownership and durable state are independent of Document.Status.
 See [Document chunking](DocumentChunking.md).
-Completed extraction does not mean Ready. The planned MVP stores chunks and vectors
-in Azure SQL for Organization-scoped retrieval, replacing the Azure AI Search plan.
+Knowledge stores chunks and vectors in Azure SQL for Organization-scoped
+retrieval. A current chunk set and a completion receipt for the active embedding
+profile establish whether a passage is searchable.
 
 11. Knowledge Source
 The architecture should allow different knowledge sources in the future.

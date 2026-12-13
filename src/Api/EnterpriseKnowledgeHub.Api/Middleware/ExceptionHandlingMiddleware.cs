@@ -1,4 +1,5 @@
 using EnterpriseKnowledgeHub.Application.Exceptions;
+using EnterpriseKnowledgeHub.BuildingBlocks.Application.Chat;
 using EnterpriseKnowledgeHub.BuildingBlocks.Domain;
 using EnterpriseKnowledgeHub.Contracts.Errors;
 using EnterpriseKnowledgeHub.Modules.Identity.Exceptions;
@@ -70,6 +71,10 @@ public sealed class ExceptionHandlingMiddleware(
         DomainException domainException => BadRequest("domain_validation_failed", domainException.Message),
         ArgumentException argumentException => BadRequest("invalid_request", argumentException.Message),
         UnauthorizedAccessException => Unauthorized(),
+        ChatCompletionException { Unavailable: true } chat => (StatusCodes.Status503ServiceUnavailable,
+            new ErrorResult(chat.Message, "Chat is temporarily unavailable.")),
+        ChatCompletionException chat => (StatusCodes.Status502BadGateway,
+            new ErrorResult(chat.Message, "The chat model did not return a usable response.")),
         DbUpdateConcurrencyException => Conflict(),
         _ => InternalServerError()
     };
