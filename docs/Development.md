@@ -191,6 +191,16 @@ Keep module projects independent of one another. Define shared application abstr
 in BuildingBlocks and register the owning module's implementation through dependency
 injection at the API composition root.
 
+The architecture tests check the declared project references in production
+projects listed in the solution. Modules may reference BuildingBlocks. API
+Application and Infrastructure may reference modules and BuildingBlocks. The API
+host owns the reference to API Contracts. BuildingBlocks and API Contracts have
+zero project references. Integration tests can reference the API contracts they verify.
+
+```powershell
+dotnet test tests/Architecture/EnterpriseKnowledgeHub.ArchitectureTests
+```
+
 
 8. Domain-Driven Design
 DDD should be applied pragmatically.

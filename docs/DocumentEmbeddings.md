@@ -1,10 +1,10 @@
 # Document embeddings
 
 Completed, persisted chunk sets now feed a separate embedding BackgroundService in
-the existing API. The processor reads chunk text and metadata from SQL; it never
-opens blobs or branches on the original file format. Markdown works now. Future
-PDF extraction/chunking can supply the same contract. This does not add retrieval,
-answer generation, or a chat provider integration, and does not mark a Document Ready.
+the existing API. The processor reads chunk text and metadata from SQL using the
+same contract for every format. Markdown supplies chunk sets today. Internal
+retrieval uses vectors from eligible sets with completion receipts.
+[Internal document retrieval](AI.md#7-internal-document-retrieval)
 
 ## Prerequisites and activation
 
@@ -170,7 +170,7 @@ Azure HTTP call. Before claiming its first job, the worker verifies that the
 configured endpoint matches the account returned by ARM for the configured
 resource ID. A successful match is cached for the lifetime of that app instance.
 At the start of each processing pass, the worker also checks the deployment's
-model, version, provisioning state and upgrade policy. Pause workers before
+model, version, provisioning state and upgrade policy. Pause workers and retrieval before
 repointing a deployment. See the [ARM account metadata reference](https://learn.microsoft.com/en-us/rest/api/aiservices/accountmanagement/accounts/get?view=rest-aiservices-accountmanagement-2024-10-01).
 
 Runnable jobs and bounded discovery batches drain before idle polling. Transient
@@ -181,7 +181,8 @@ Shutdown leaves leases recoverable after expiry.
 Successful jobs older than the retention period are deleted in bounded batches.
 Failed, cancelled and active jobs remain available for investigation. Small
 completion receipts survive cleanup so discovery and repeated enqueue requests
-recognize previously verified results. Chunk sets, vectors and profiles are retained.
+recognize previously verified results. Retrieval also uses these receipts to identify
+searchable vectors. Chunk sets, vectors and profiles are retained.
 
 ### Deployment readiness failures
 

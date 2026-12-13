@@ -307,6 +307,34 @@ on the account to the API's managed identity. App Service receives the embedding
 settings from the same Bicep module that manages its other settings. Rerun the
 infrastructure workflow on `master` after changing these variables.
 
+### Azure OpenAI chat
+
+Keep `DEPLOY_AZURE_OPENAI=true` and `ENABLE_EMBEDDINGS=true` for the chat
+endpoint. Set the following GitHub repository variables and run
+**Deploy Azure infrastructure** on `master`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AZURE_OPENAI_CHAT_DEPLOYMENT_NAME` | Unset | Chat deployment alias. For the Terra trial, use `knowledge-chat-terra-6-1`. |
+| `AZURE_OPENAI_CHAT_MODEL` | Unset | Use `gpt-6.1-terra` for the Terra trial. |
+| `AZURE_OPENAI_CHAT_MODEL_VERSION` | Unset | Use `2026-10-26` for the Terra trial. |
+| `AZURE_OPENAI_CHAT_DEPLOYMENT_CAPACITY` | `10` | Azure SKU capacity for a Bicep-managed chat deployment. |
+| `CHAT_MAX_OUTPUT_TOKEN_COUNT` | `1024` | Use `2048` for the Terra trial. The limit covers reasoning tokens and the generated JSON. |
+
+For an existing chat deployment in the same account, set its alias and leave the
+model and version unset. Leaving all three unset keeps chat disabled. For a new
+deployment, use a distinct alias and pick a model and version that support Azure
+OpenAI v1 Chat Completions, structured outputs and `max_completion_tokens`.
+Bicep provisions that deployment with
+`DataZoneStandard` in the same Azure OpenAI account. Check availability and quota
+for the account's region before running the workflow. [Regional availability](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability#data-zone-standard)
+
+App Service receives `AI__Chat__DeploymentName` and
+`AI__Chat__MaxOutputTokenCount` from Bicep. The API uses the existing managed
+identity and account role assignment. Changing the alias or clearing the chat
+variables changes App Service configuration. Incremental deployment retains
+previous model deployments and their allocated quota.
+
 ### 2. Add the Static Web Apps token
 
 Add one GitHub secret, `AZURE_STATIC_WEB_APPS_API_TOKEN`, after the infrastructure deployment creates the Static Web App. Retrieve it from the Azure portal. Never commit it.

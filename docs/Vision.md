@@ -51,8 +51,8 @@ The application should not require the product operator to manually provision an
 
 5. Knowledge Hub — MVP
 The MVP supports uploaded documents as its knowledge source:
-PDF and Markdown files. Both can be uploaded and verified; Markdown text extraction
-is implemented. Chunking, embeddings, and retrieval remain planned.
+PDF and Markdown files. Both can be uploaded and verified. Markdown supports
+extraction, chunking, embeddings and internal retrieval. [Internal document retrieval](AI.md#7-internal-document-retrieval)
 The initial flow is:
 User
   ↓

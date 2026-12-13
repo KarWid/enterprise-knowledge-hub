@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Xunit.Sdk;
+using static EnterpriseKnowledgeHub.IntegrationTests.AssertionMessages;
 
 namespace EnterpriseKnowledgeHub.IntegrationTests.Embeddings;
 
@@ -609,30 +609,6 @@ public sealed class DocumentEmbeddingTests
     }
 
     // xUnit's typed assertions provide the expected and actual values. Add the test's intent to that failure.
-    private static void AssertWithMessage(string message, Action assertion)
-    {
-        try
-        {
-            assertion();
-        }
-        catch (XunitException exception)
-        {
-            throw new XunitException($"{message}{Environment.NewLine}{exception.Message}", exception);
-        }
-    }
-
-    private static async Task AssertWithMessageAsync(string message, Func<Task> assertion)
-    {
-        try
-        {
-            await assertion();
-        }
-        catch (XunitException exception)
-        {
-            throw new XunitException($"{message}{Environment.NewLine}{exception.Message}", exception);
-        }
-    }
-
     private sealed class ReadinessLogger : ILogger<DocumentEmbeddingWorker>
     {
         public List<(LogLevel Level, string Message)> Entries { get; } = [];

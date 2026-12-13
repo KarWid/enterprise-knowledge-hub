@@ -12,7 +12,7 @@ using OpenAI.Embeddings;
 namespace EnterpriseKnowledgeHub.Infrastructure.Embeddings;
 
 internal sealed class AzureOpenAIEmbeddingProvider(
-    EmbeddingClient client,
+    Lazy<EmbeddingClient> client,
     TokenCredential credential,
     IHttpClientFactory httpClients,
     IOptions<EmbeddingOptions> options) : IEmbeddingProvider
@@ -30,7 +30,6 @@ internal sealed class AzureOpenAIEmbeddingProvider(
             var token = await credential.GetTokenAsync(new TokenRequestContext([$"{ArmEndpoint}/.default"]), ct);
             var armClient = httpClients.CreateClient(DeploymentMetadataHttpClientName);
 
-            // The worker checks readiness before starting its parallel slots.
             // The configured inference client and account settings stay fixed for this app instance.
             if (!accountEndpointVerified)
             {
@@ -176,7 +175,7 @@ internal sealed class AzureOpenAIEmbeddingProvider(
                 encoding_format = "float"
             }));
 
-            var result = await client.GenerateEmbeddingsAsync(content, new RequestOptions { CancellationToken = ct });
+            var result = await client.Value.GenerateEmbeddingsAsync(content, new RequestOptions { CancellationToken = ct });
 
             using var response = result.GetRawResponse();
 

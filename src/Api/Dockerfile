@@ -10,6 +10,7 @@ COPY ["src/BuildingBlocks/EnterpriseKnowledgeHub.BuildingBlocks/EnterpriseKnowle
 COPY ["src/Modules/Identity/EnterpriseKnowledgeHub.Modules.Identity/EnterpriseKnowledgeHub.Modules.Identity.csproj", "src/Modules/Identity/EnterpriseKnowledgeHub.Modules.Identity/"]
 COPY ["src/Modules/Organizations/EnterpriseKnowledgeHub.Modules.Organizations/EnterpriseKnowledgeHub.Modules.Organizations.csproj", "src/Modules/Organizations/EnterpriseKnowledgeHub.Modules.Organizations/"]
 COPY ["src/Modules/Knowledge/EnterpriseKnowledgeHub.Modules.Knowledge/EnterpriseKnowledgeHub.Modules.Knowledge.csproj", "src/Modules/Knowledge/EnterpriseKnowledgeHub.Modules.Knowledge/"]
+COPY ["src/Modules/Chat/EnterpriseKnowledgeHub.Modules.Chat/EnterpriseKnowledgeHub.Modules.Chat.csproj", "src/Modules/Chat/EnterpriseKnowledgeHub.Modules.Chat/"]
 COPY ["src/Api/EnterpriseKnowledgeHub.Infrastructure/EnterpriseKnowledgeHub.Infrastructure.csproj", "src/Api/EnterpriseKnowledgeHub.Infrastructure/"]
 
 RUN dotnet restore "src/Api/EnterpriseKnowledgeHub.Api/EnterpriseKnowledgeHub.Api.csproj"

@@ -382,11 +382,14 @@ logged,
 returned by APIs.
 
 14. Azure SQL Knowledge Retrieval Security
-The planned MVP stores chunks and vectors in Azure SQL, replacing Azure AI Search.
+Knowledge stores chunks and vectors in Azure SQL.
 Derived text/chunks/vectors must retain Organization and source ownership metadata.
-Similarity queries must enforce validated Organization membership and document
-permissions before content reaches the application model context. Vector processing
-remains a later slice.
+Internal retrieval enforces validated Organization membership and
+`Knowledge.Search` before embedding the question. The policy includes Employees
+and grants access to eligible passage text and source metadata for citations.
+Direct document endpoints require `Documents.Read`. SQL filters by the
+authorized Organization and current document sources before selecting passages.
+[Internal document retrieval](AI.md#7-internal-document-retrieval)
 Example:
 Chunk
 ----------------
@@ -402,9 +405,9 @@ User Question
       ↓
 Current Organization
       ↓
-Organization-scoped SQL vector search
+Knowledge.Search policy
       ↓
-Organization filter
+Organization-scoped SQL vector ranking
       ↓
 Relevant chunks
 

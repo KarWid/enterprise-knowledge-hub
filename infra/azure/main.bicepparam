@@ -34,3 +34,11 @@ param openAiDeploymentCapacity = 30
 param embeddingRequestsPerMinute = 20
 param embeddingTokensPerMinute = 20000
 param embeddingMaxRequestTokens = 16000
+
+// For a Terra trial, set deployAzureOpenAi and enableEmbeddings to true,
+// then uncomment these parameters or set the corresponding GitHub variables.
+// param openAiChatDeploymentName = 'knowledge-chat-terra-6-1'
+// param openAiChatModel = 'gpt-6.1-terra'
+// param openAiChatModelVersion = '2026-10-26'
+// param openAiChatDeploymentCapacity = 10
+// param chatMaxOutputTokenCount = 2048

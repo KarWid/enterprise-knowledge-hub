@@ -1,4 +1,5 @@
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
+using EnterpriseKnowledgeHub.Modules.Knowledge.Domain;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 using Microsoft.Data.SqlTypes;
 using Microsoft.EntityFrameworkCore;
@@ -148,5 +149,29 @@ public sealed class EmbeddingSqlServerTests
 
         // Assert
         Assert.Single(results, x => !x.HasValue);
+    }
+
+    [SqlServerFact]
+    public async Task DeploymentRateBudget_LeavesTheCallersDocumentChangesPending()
+    {
+        // Arrange
+        using var fixture = new EmbeddingTestDatabase();
+        await using var db = fixture.Database.CreateContext();
+        var document = Document.CreatePendingUpload(Guid.NewGuid(), "handbook.md", Guid.NewGuid(), DateTime.UtcNow.AddMinutes(5));
+        db.Documents.Add(document);
+
+        // Act
+        var retryAt = await fixture.Store(db).ReserveRateAsync(10, CancellationToken.None);
+
+        // Assert
+        Assert.False(retryAt.HasValue, $"The embedding rate reservation should succeed immediately. Retry time: {retryAt:O}.");
+        
+        await using var reader = fixture.Database.CreateContext();
+        Assert.False(await reader.Documents.AnyAsync(item => item.Id == document.Id),
+            "Reserving the embedding rate budget must not save the pending document.");
+        
+        await db.SaveChangesAsync();
+        Assert.True(await reader.Documents.AnyAsync(item => item.Id == document.Id),
+            "The pending document must remain tracked and be saved when the caller calls SaveChangesAsync.");
     }
 }
