@@ -3,7 +3,9 @@ using Azure.AI.OpenAI;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Storage.Blobs;
+using EnterpriseKnowledgeHub.BuildingBlocks.Application.Chat;
 using EnterpriseKnowledgeHub.Infrastructure.BlobStorage;
+using EnterpriseKnowledgeHub.Infrastructure.Chat;
 using EnterpriseKnowledgeHub.Infrastructure.Chunking;
 using EnterpriseKnowledgeHub.Infrastructure.DocumentUploads;
 using EnterpriseKnowledgeHub.Infrastructure.DocumentUploads.Validation;
@@ -38,6 +40,7 @@ public static class EnterpriseKnowledgeHubInfrastructureModule
         services.AddHostedService<DocumentChunkingWorker>();
 
         AddDocumentEmbeddings(services);
+        AddChatCompletion(services, configuration);
         return services;
     }
 
@@ -72,6 +75,18 @@ public static class EnterpriseKnowledgeHubInfrastructureModule
         });
 
         services.AddSingleton<IDocumentBlobStorage, AzureBlobDocumentStorage>();
+    }
+
+    private static void AddChatCompletion(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<ChatDeploymentOptions>()
+            .Bind(configuration.GetSection(ChatDeploymentOptions.SectionName))
+            .Validate(options => options.MaxOutputTokenCount > 0, "AI:Chat:MaxOutputTokenCount must be greater than zero.")
+            .ValidateOnStart();
+        services.AddHttpClient(AzureOpenAIChatCompletionProvider.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+        services.AddSingleton<IChatCompletionProvider, AzureOpenAIChatCompletionProvider>();
     }
 
     private static void AddDocumentEmbeddings(IServiceCollection services)

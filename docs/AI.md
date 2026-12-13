@@ -308,8 +308,9 @@ title, chunk ID, optional section path, chunk text and distance. A search
 with zero eligible passages returns an empty list. [EF Core vector search](https://learn.microsoft.com/en-us/ef/core/providers/sql-server/vector-search#exact-search-with-vector_distance)
 
 Exact ranking computes distance for the eligible candidates, so its cost grows
-with their number. HTTP access, frontend integration, preview controls, answer
-generation, conversation history and question usage reporting are deferred.
+with their number. The chat endpoint uses this retriever to ground one answer.
+Frontend integration, preview controls, conversation history and question usage
+reporting remain deferred.
 
 ### Verify retrieval
 
@@ -372,6 +373,53 @@ Retrieved content cannot initiate tool actions or grant permissions; the MVP cha
 provides no action tools. Format and encoding checks do not detect prompt injection.
 Follow the authoritative [prompt injection and untrusted document content rules](Security.md#prompt-injection-and-untrusted-document-content).
 
+### Single-turn chat API
+
+`POST /api/chat/ask` accepts a JSON body with `question`, a bearer access token
+for this API, and `X-Organization-Id`. `Knowledge.Search` authorizes the operation.
+Chat retrieves passages through `IKnowledgeRetriever` and reads the default
+system instruction through `IChatInstructionProvider`. The current provider
+defines the instruction in code. The Azure adapter puts the question and labeled
+passages together in a user message and sends the instruction in a system message.
+The Chat module passes its answer schema and result type to
+`IChatCompletionProvider`. Other callers can supply their own structured response schema.
+
+The response contains `answer` and `citations`. Chat checks the model's source
+IDs against the retrieved passages and builds citations from the original text
+and document metadata. Empty retrieval or an answer without valid citations
+returns an insufficient-information message. This API handles one question per
+request and stores no conversation messages.
+
+Configure the chat deployment through the [infrastructure workflow](../infra/azure/README.md#azure-openai-chat).
+Bicep sets `AI__Chat__DeploymentName` to the alias of a chat deployment in the
+existing Azure OpenAI account. The API uses the existing
+`AI__Embeddings__Endpoint`, managed identity and `AI__Embeddings__Enabled=true`.
+Missing configuration returns `503` with code `chat_not_configured`.
+[Azure OpenAI structured outputs](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/structured-outputs)
+
+The chat adapter sends the deployment alias as `model` to Azure OpenAI v1 Chat
+Completions. It sends its output budget as `max_completion_tokens`, which
+reasoning models such as GPT-6.1 Terra require. The budget includes any reasoning
+tokens as well as the generated JSON. [Azure reasoning models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning)
+
+`AI:Chat:MaxOutputTokenCount` defaults to 1024. Set the
+`CHAT_MAX_OUTPUT_TOKEN_COUNT` GitHub variable to change the generated response
+budget. The value must be positive and within the deployed model's output limit.
+
+After deployment, call the route in Swagger or send the request with PowerShell.
+Set `$apiBaseUrl`, `$apiAccessToken`, and `$organizationId` for the environment.
+
+```powershell
+$headers = @{ Authorization = "Bearer $apiAccessToken"; 'X-Organization-Id' = $organizationId }
+$body = @{ question = 'Where do I file a leave request?' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$apiBaseUrl/api/chat/ask" -Headers $headers -ContentType 'application/json' -Body $body
+```
+
+Run the local endpoint and adapter checks with
+`dotnet test tests/Integration/EnterpriseKnowledgeHub.IntegrationTests --filter "FullyQualifiedName~.Chat."`.
+With the SQL Server test profile described in [Verify retrieval](#verify-retrieval),
+the same command also checks the endpoint's Organization isolation using native
+vector search and fake embedding and chat providers.
 
 9. AI Response Requirements
 AI responses should prioritize:

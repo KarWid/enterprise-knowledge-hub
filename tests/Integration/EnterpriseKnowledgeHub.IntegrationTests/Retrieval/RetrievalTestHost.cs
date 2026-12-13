@@ -35,7 +35,7 @@ internal sealed class RetrievalTestHost : IDisposable
     public QuestionEmbeddingProvider QuestionProvider { get; } = new();
     public int KnowledgeQueries => queryCounter.Reads;
 
-    public RetrievalTestHost(bool embeddingsEnabled = true)
+    public RetrievalTestHost(bool embeddingsEnabled = true, Action<IServiceCollection>? configureServices = null)
     {
         Embeddings.Options.Enabled = embeddingsEnabled;
         organizationsConnection.Open();
@@ -73,9 +73,16 @@ internal sealed class RetrievalTestHost : IDisposable
                     services.RemoveAll<IEmbeddingProvider>();
                     services.AddSingleton<IEmbeddingProvider>(QuestionProvider);
                 }
+
+                configureServices?.Invoke(services);
             });
         });
     }
+
+    public HttpClient CreateClient() => application.CreateClient(new WebApplicationFactoryClientOptions
+    {
+        BaseAddress = new Uri("https://localhost")
+    });
 
     public async Task<Guid> AddOrganizationAsync(string name, OrganizationRole? role)
     {

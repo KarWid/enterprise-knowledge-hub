@@ -33,6 +33,8 @@ param embeddingSettings {
   tokensPerMinute: int
   maxRequestTokens: int
 }?
+param chatDeploymentName string
+param chatMaxOutputTokenCount int
 
 resource containerRegistry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: containerRegistryName
@@ -119,6 +121,9 @@ resource apiAppSettings 'Microsoft.Web/sites/config@2024-04-01' = {
     AI__Embeddings__RequestsPerMinute: string(embeddingSettings!.requestsPerMinute)
     AI__Embeddings__TokensPerMinute: string(embeddingSettings!.tokensPerMinute)
     AI__Embeddings__MaxRequestTokens: string(embeddingSettings!.maxRequestTokens)
+  }, empty(chatDeploymentName) ? {} : {
+    AI__Chat__DeploymentName: chatDeploymentName
+    AI__Chat__MaxOutputTokenCount: string(chatMaxOutputTokenCount)
   })
 }
 

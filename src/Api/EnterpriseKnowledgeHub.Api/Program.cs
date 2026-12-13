@@ -8,6 +8,7 @@ using EnterpriseKnowledgeHub.Application;
 using EnterpriseKnowledgeHub.BuildingBlocks;
 using EnterpriseKnowledgeHub.BuildingBlocks.Application.Security;
 using EnterpriseKnowledgeHub.Infrastructure;
+using EnterpriseKnowledgeHub.Modules.Chat;
 using EnterpriseKnowledgeHub.Modules.Identity;
 using EnterpriseKnowledgeHub.Modules.Knowledge;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
@@ -81,7 +82,8 @@ static void ConfigureMediator(WebApplicationBuilder builder)
             typeof(EnterpriseKnowledgeHubApplicationModule),
             typeof(IdentityModule),
             typeof(OrganizationsModule),
-            typeof(KnowledgeModule)
+            typeof(KnowledgeModule),
+            typeof(ChatModule)
         ];
     });
 }
@@ -137,6 +139,7 @@ static void ConfigureModules(WebApplicationBuilder builder)
     builder.Services.AddIdentityModule(builder.Configuration, connectionStringName);
     builder.Services.AddOrganizationsModule(builder.Configuration, connectionStringName);
     builder.Services.AddKnowledgeModule(builder.Configuration, connectionStringName);
+    builder.Services.AddChatModule();
     builder.Services.AddEnterpriseKnowledgeHubInfrastructureModule(builder.Configuration);
     builder.Services.AddEnterpriseKnowledgeHubApplicationModule();
 }
