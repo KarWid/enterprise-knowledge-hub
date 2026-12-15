@@ -13,4 +13,9 @@ public static class Policies
     {
         public const string Search = "Knowledge.Search";
     }
+
+    public static class Chat
+    {
+        public const string OrganizationUsage = "Chat.OrganizationUsage";
+    }
 }

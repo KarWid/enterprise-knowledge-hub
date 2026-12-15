@@ -115,6 +115,12 @@ static void ConfigureAuthorization(WebApplicationBuilder builder)
             policy => policy
                 .RequireAuthenticatedUser()
                 .AddRequirements(DocumentAccessRequirement.KnowledgeSearch));
+
+        options.AddPolicy(
+            Policies.Chat.OrganizationUsage,
+            policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(DocumentAccessRequirement.OrganizationUsage));
     });
     builder.Services.AddScoped<IAuthorizationHandler, DocumentAccessAuthorizationHandler>();
     builder.Services.AddScoped<IDocumentDiagnosticsAccessService, DocumentDiagnosticsAccessService>();
@@ -139,7 +145,7 @@ static void ConfigureModules(WebApplicationBuilder builder)
     builder.Services.AddIdentityModule(builder.Configuration, connectionStringName);
     builder.Services.AddOrganizationsModule(builder.Configuration, connectionStringName);
     builder.Services.AddKnowledgeModule(builder.Configuration, connectionStringName);
-    builder.Services.AddChatModule();
+    builder.Services.AddChatModule(builder.Configuration, connectionStringName);
     builder.Services.AddEnterpriseKnowledgeHubInfrastructureModule(builder.Configuration);
     builder.Services.AddEnterpriseKnowledgeHubApplicationModule();
 }

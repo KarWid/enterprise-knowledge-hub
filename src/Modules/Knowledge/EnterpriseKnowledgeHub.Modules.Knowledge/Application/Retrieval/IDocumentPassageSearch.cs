@@ -10,4 +10,10 @@ internal interface IDocumentPassageSearch
         ReadOnlyMemory<float> vector,
         int limit,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Guid>> GetSearchableChunkIdsAsync(
+        Guid organizationId, 
+        string profileId, 
+        IReadOnlyCollection<Guid> chunkIds, 
+        CancellationToken cancellationToken);
 }

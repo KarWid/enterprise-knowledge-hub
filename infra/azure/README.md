@@ -213,6 +213,7 @@ Push-Location src
 dotnet ef database update --project Modules/Organizations/EnterpriseKnowledgeHub.Modules.Organizations --startup-project Api/EnterpriseKnowledgeHub.Api --context OrganizationsDbContext
 dotnet ef database update --project Modules/Identity/EnterpriseKnowledgeHub.Modules.Identity --startup-project Api/EnterpriseKnowledgeHub.Api --context IdentityDbContext
 dotnet ef database update --project Modules/Knowledge/EnterpriseKnowledgeHub.Modules.Knowledge --startup-project Api/EnterpriseKnowledgeHub.Api --context KnowledgeDbContext
+dotnet ef database update --project Modules/Chat/EnterpriseKnowledgeHub.Modules.Chat --startup-project Api/EnterpriseKnowledgeHub.Api --context ChatDbContext
 Pop-Location
 
 Remove-Item Env:ConnectionStrings__EnterpriseKnowledgeHubDbConnectionString

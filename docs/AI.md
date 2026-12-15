@@ -308,9 +308,8 @@ title, chunk ID, optional section path, chunk text and distance. A search
 with zero eligible passages returns an empty list. [EF Core vector search](https://learn.microsoft.com/en-us/ef/core/providers/sql-server/vector-search#exact-search-with-vector_distance)
 
 Exact ranking computes distance for the eligible candidates, so its cost grows
-with their number. The chat endpoint uses this retriever to ground one answer.
-Frontend integration, preview controls, conversation history and question usage
-reporting remain deferred.
+with their number. Chat uses this retriever to ground each answer in the
+Organization's currently eligible passages.
 
 ### Verify retrieval
 
@@ -373,22 +372,39 @@ Retrieved content cannot initiate tool actions or grant permissions; the MVP cha
 provides no action tools. Format and encoding checks do not detect prompt injection.
 Follow the authoritative [prompt injection and untrusted document content rules](Security.md#prompt-injection-and-untrusted-document-content).
 
-### Single-turn chat API
+### Conversation chat API
 
-`POST /api/chat/ask` accepts a JSON body with `question`, a bearer access token
-for this API, and `X-Organization-Id`. `Knowledge.Search` authorizes the operation.
-Chat retrieves passages through `IKnowledgeRetriever` and reads the default
-system instruction through `IChatInstructionProvider`. The current provider
-defines the instruction in code. The Azure adapter puts the question and labeled
-passages together in a user message and sends the instruction in a system message.
-The Chat module passes its answer schema and result type to
-`IChatCompletionProvider`. Other callers can supply their own structured response schema.
+The React Chats page uses these endpoints. Send a bearer access token and
+`X-Organization-Id` with each call. Every route requires `Knowledge.Search` and
+the server scopes conversation access to the current Organization and user.
 
-The response contains `answer` and `citations`. Chat checks the model's source
-IDs against the retrieved passages and builds citations from the original text
-and document metadata. Empty retrieval or an answer without valid citations
-returns an insufficient-information message. This API handles one question per
-request and stores no conversation messages.
+| Method and route | Behavior |
+| --- | --- |
+| `POST /api/chat/conversations` | Creates an empty conversation and returns its summary with status 201. |
+| `GET /api/chat/conversations` | Lists the caller's conversations in the Organization. |
+| `POST /api/chat/conversations/{conversationId}/questions` | Accepts a JSON `question` up to 4,000 characters and returns the saved turn. |
+| `GET /api/chat/conversations/{conversationId}` | Returns the conversation with its saved questions, answers, and citation snapshots. |
+| `GET /api/chat/usage` | Returns the caller's recorded token totals for the current Organization. |
+| `GET /api/chat/usage/organization` | Returns per-user totals for the current Organization. Requires `Chat.OrganizationUsage` for Organization owners and administrators. |
+
+For a follow-up, Chat asks Azure OpenAI to rewrite the question using text from
+up to four recent turns. A prior answer is included only when all its cited
+chunks are still searchable in the current Organization. Chat searches that
+Organization using the standalone question and sends the current sources for
+answer generation. Reopened turns display their saved citations.
+
+Usage aggregates Azure OpenAI's reported query embedding, generation input, and
+generation output tokens. Generation totals include both question rewriting and
+answer generation when they occur. Chat records reported counts as it receives
+them, including when a later operation fails. Document ingestion usage belongs to
+the Knowledge module. [Azure OpenAI completion usage](https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/chat#openaicompletionusage)
+
+Each saved turn contains an answer and its citations. Chat checks the model's
+source IDs against the retrieved passages and builds citations from the original
+text and document metadata. Empty retrieval or an answer without valid citations
+produces an insufficient-information message.
+
+### Configure and verify chat
 
 Configure the chat deployment through the [infrastructure workflow](../infra/azure/README.md#azure-openai-chat).
 Bicep sets `AI__Chat__DeploymentName` to the alias of a chat deployment in the
@@ -406,13 +422,21 @@ tokens as well as the generated JSON. [Azure reasoning models](https://learn.mic
 `CHAT_MAX_OUTPUT_TOKEN_COUNT` GitHub variable to change the generated response
 budget. The value must be positive and within the deployed model's output limit.
 
-After deployment, call the route in Swagger or send the request with PowerShell.
-Set `$apiBaseUrl`, `$apiAccessToken`, and `$organizationId` for the environment.
+After applying the Chat migration and deploying, use Swagger or PowerShell to
+create a conversation, ask a question against an indexed document, and reopen
+the saved answer. Set `$apiBaseUrl`, `$apiAccessToken`, and `$organizationId` for
+the environment. [Azure SQL migrations](../infra/azure/README.md#run-ef-core-migrations-manually)
 
 ```powershell
 $headers = @{ Authorization = "Bearer $apiAccessToken"; 'X-Organization-Id' = $organizationId }
+$conversation = Invoke-RestMethod -Method Post -Uri "$apiBaseUrl/api/chat/conversations" -Headers $headers
+$conversationUrl = "$apiBaseUrl/api/chat/conversations/$($conversation.id)"
 $body = @{ question = 'Where do I file a leave request?' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "$apiBaseUrl/api/chat/ask" -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Method Post -Uri "$conversationUrl/questions" -Headers $headers -ContentType 'application/json' -Body $body
+(Invoke-RestMethod -Uri $conversationUrl -Headers $headers).turns | ConvertTo-Json -Depth 8
+$followUp = @{ question = 'Who approves it?' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$conversationUrl/questions" -Headers $headers -ContentType 'application/json' -Body $followUp
+Invoke-RestMethod -Uri "$apiBaseUrl/api/chat/usage" -Headers $headers
 ```
 
 Run the local endpoint and adapter checks with
