@@ -1,6 +1,72 @@
 import { baseApi as api } from "../baseApi";
 const injectedRtkApi = api.injectEndpoints({
   endpoints: (build) => ({
+    createChatConversation: build.mutation<
+      CreateChatConversationApiResponse,
+      CreateChatConversationApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/chat/conversations`,
+        method: "POST",
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
+      }),
+    }),
+    getChatConversations: build.query<
+      GetChatConversationsApiResponse,
+      GetChatConversationsApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/chat/conversations`,
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
+      }),
+    }),
+    getChatConversation: build.query<
+      GetChatConversationApiResponse,
+      GetChatConversationApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/chat/conversations/${queryArg.conversationId}`,
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
+      }),
+    }),
+    askChatConversationQuestion: build.mutation<
+      AskChatConversationQuestionApiResponse,
+      AskChatConversationQuestionApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/chat/conversations/${queryArg.conversationId}/questions`,
+        method: "POST",
+        body: queryArg.conversationQuestionRequest,
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
+      }),
+    }),
+    getChatUsage: build.query<GetChatUsageApiResponse, GetChatUsageApiArg>({
+      query: (queryArg) => ({
+        url: `/api/chat/usage`,
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
+      }),
+    }),
+    getOrganizationChatUsage: build.query<
+      GetOrganizationChatUsageApiResponse,
+      GetOrganizationChatUsageApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/api/chat/usage/organization`,
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
+      }),
+    }),
     getDocumentUploadCapabilities: build.query<
       GetDocumentUploadCapabilitiesApiResponse,
       GetDocumentUploadCapabilitiesApiArg
@@ -112,6 +178,44 @@ const injectedRtkApi = api.injectEndpoints({
   overrideExisting: false,
 });
 export { injectedRtkApi as api };
+export type CreateChatConversationApiResponse =
+  /** status 201 Created */ ConversationSummaryResponse;
+export type CreateChatConversationApiArg = {
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
+};
+export type GetChatConversationsApiResponse =
+  /** status 200 OK */ ConversationSummaryResponse[];
+export type GetChatConversationsApiArg = {
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
+};
+export type GetChatConversationApiResponse =
+  /** status 200 OK */ ConversationDetailResponse;
+export type GetChatConversationApiArg = {
+  conversationId: string;
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
+};
+export type AskChatConversationQuestionApiResponse =
+  /** status 200 OK */ ChatTurnResponse;
+export type AskChatConversationQuestionApiArg = {
+  conversationId: string;
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
+  conversationQuestionRequest: ConversationQuestionRequest;
+};
+export type GetChatUsageApiResponse = /** status 200 OK */ ChatUsageResponse;
+export type GetChatUsageApiArg = {
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
+};
+export type GetOrganizationChatUsageApiResponse =
+  /** status 200 OK */ ChatUsageResponse;
+export type GetOrganizationChatUsageApiArg = {
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
+};
 export type GetDocumentUploadCapabilitiesApiResponse =
   /** status 200 OK */ DocumentUploadCapabilitiesResponse;
 export type GetDocumentUploadCapabilitiesApiArg = {
@@ -171,6 +275,59 @@ export type AcceptOrganizationInvitationApiResponse = unknown;
 export type AcceptOrganizationInvitationApiArg = {
   invitationId: string;
 };
+export type ConversationSummaryResponse = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type ErrorResult = {
+  code?: string | null;
+  message?: string | null;
+};
+export type ChatCitationResponse = {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  chunkId: string;
+  sectionPath?: string | null;
+  text: string;
+};
+export type ChatTurnResponse = {
+  id: string;
+  question: string;
+  answer: string;
+  hasSufficientContext: boolean;
+  citations: ChatCitationResponse[];
+  createdAt: string;
+};
+export type ConversationDetailResponse = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  turns: ChatTurnResponse[];
+};
+export type ProblemDetails = {
+  type?: string | null;
+  title?: string | null;
+  status?: number | null;
+  detail?: string | null;
+  instance?: string | null;
+  [key: string]: any;
+};
+export type ConversationQuestionRequest = {
+  question: string;
+};
+export type ChatUserUsageResponse = {
+  userId: string;
+  queryEmbeddingTokens: number;
+  generationInputTokens: number;
+  generationOutputTokens: number;
+};
+export type ChatUsageResponse = {
+  users: ChatUserUsageResponse[];
+};
 export type DocumentUploadFormatResponse = {
   id: string;
   extension: string;
@@ -179,10 +336,6 @@ export type DocumentUploadFormatResponse = {
 export type DocumentUploadCapabilitiesResponse = {
   formats: DocumentUploadFormatResponse[];
   maxSizeBytes: number;
-};
-export type ErrorResult = {
-  code?: string | null;
-  message?: string | null;
 };
 export type DocumentTextExtractionResponse = {
   status: string;
@@ -213,14 +366,6 @@ export type DocumentUploadSessionResponse = {
 };
 export type CreateDocumentUploadRequest = {
   fileName?: string | null;
-};
-export type ProblemDetails = {
-  type?: string | null;
-  title?: string | null;
-  status?: number | null;
-  detail?: string | null;
-  instance?: string | null;
-  [key: string]: any;
 };
 export type DocumentChunkPreviewResponse = {
   id: string;
@@ -276,6 +421,12 @@ export type InviteUserRequest = {
   email?: string | null;
 };
 export const {
+  useCreateChatConversationMutation,
+  useGetChatConversationsQuery,
+  useGetChatConversationQuery,
+  useAskChatConversationQuestionMutation,
+  useGetChatUsageQuery,
+  useGetOrganizationChatUsageQuery,
   useGetDocumentUploadCapabilitiesQuery,
   useGetDocumentsQuery,
   useBeginDocumentUploadMutation,
