@@ -12,6 +12,15 @@
   use Azure Cost Management for billed costs.
   [Document embedding token statistics](DocumentEmbeddings.md#token-statistics)
 
+- [ ] Hide navigation items, views, and actions when the user's role does not
+  grant access in the selected Organization. Use the role from the current
+  Organization membership where access is Organization-scoped. The backend
+  remains responsible for authorization.
+
+- [ ] Add a reusable loading indicator for `ChatsPage` while the selected
+  Organization is being resolved. Use a dedicated loading state so the page
+  can render `OrganizationChats` once an Organization is available.
+
 - [ ] Put Azure OpenAI behind a private endpoint for production. Connect App Service to the virtual network for outbound traffic and link the `privatelink.openai.azure.com` private DNS zone so the existing OpenAI hostname resolves privately. Verify that the API can generate embeddings over the private connection using its managed identity, then disable public network access on the OpenAI account. [Azure OpenAI private networking](https://learn.microsoft.com/en-us/azure/ai-services/cognitive-services-virtual-networks)
 
   **Video talking point** — “The demo API calls Azure OpenAI over its public endpoint and authenticates with its managed identity. In production, I’d route that same call over a private Azure network and turn off public access to the OpenAI account.”

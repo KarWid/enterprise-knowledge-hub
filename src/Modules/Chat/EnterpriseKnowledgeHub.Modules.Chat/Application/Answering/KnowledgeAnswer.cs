@@ -1,6 +1,6 @@
 using EnterpriseKnowledgeHub.BuildingBlocks.Application.Chat;
 
-namespace EnterpriseKnowledgeHub.Modules.Chat.Application;
+namespace EnterpriseKnowledgeHub.Modules.Chat.Application.Answering;
 
 internal sealed record KnowledgeAnswer(string Answer, IReadOnlyList<string> SourceIds)
 {

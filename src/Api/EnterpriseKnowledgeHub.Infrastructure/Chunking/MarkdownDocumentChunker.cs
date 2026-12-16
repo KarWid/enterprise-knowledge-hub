@@ -1,3 +1,4 @@
+using EnterpriseKnowledgeHub.BuildingBlocks.Text;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Domain;
 using Markdig;
@@ -70,7 +71,7 @@ internal sealed class MarkdownDocumentChunker : IDocumentChunker
                 headings.RemoveAll(item => item.Level >= heading.Level);
                 
                 var title = Markdown.ToPlainText(raw, pipeline).Trim();
-                headings.Add((heading.Level, LimitCharacters(title, MaximumHeadingTitleCharacters)));
+                headings.Add((heading.Level, TextTruncation.Truncate(title, MaximumHeadingTitleCharacters)));
                 headingPath = string.Join(" > ", headings.Select(item => item.Title));
                 prefix = ContextPrefix(documentName, headingPath, settings);
                 continue;
@@ -449,18 +450,6 @@ internal sealed class MarkdownDocumentChunker : IDocumentChunker
         }
 
         return context[..length] + "\n\n";
-    }
-
-    private static string LimitCharacters(string value, int maximum)
-    {
-        if (value.Length <= maximum)
-        {
-            return value;
-        }
-
-        var length = char.IsHighSurrogate(value[maximum - 1]) ? maximum - 1 : maximum;
-
-        return value[..length];
     }
 
     private static bool IsSentenceEnd(char character) => character is '.' or '!' or '?' or '。' or '！' or '？';

@@ -1,17 +1,7 @@
 name: Deploy Azure infrastructure
 
 on:
-  # First deploy with webhook=true and subscription=false to prepare the topic
-  # identity, dedicated dead-letter account and its RBAC. Enable the subscription in a later run
-  # after webhook readiness and RBAC propagation (see docs/DocumentUploads.md).
-  workflow_dispatch:
-
-  # Deploy infrastructure only after it is merged into the protected master branch.
-  push:
-    branches: [master]
-    paths:
-      - infra/azure/**
-      - .github/workflows/azure-infrastructure.yml
+  workflow_call:
 
 permissions:
   contents: read

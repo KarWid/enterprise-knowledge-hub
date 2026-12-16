@@ -16,8 +16,37 @@ internal sealed class DocumentKnowledgeRetriever(
 {
     private const int MaximumQuestionCharacters = 65_536;
 
-    public async Task<IReadOnlyList<KnowledgePassage>> SearchAsync(
+    public Task<IReadOnlyList<KnowledgePassage>> SearchAsync(
         string question,
+        CancellationToken cancellationToken,
+        int limit) =>
+        SearchCoreAsync(question, recordUsageAsync: null, cancellationToken, limit);
+
+    public Task<IReadOnlyList<KnowledgePassage>> SearchWithUsageAsync(
+        string question,
+        Func<long, Task> recordUsageAsync,
+        CancellationToken cancellationToken,
+        int limit) =>
+        SearchCoreAsync(question, recordUsageAsync, cancellationToken, limit);
+
+    public async Task<IReadOnlyList<Guid>> GetSearchableChunkIdsAsync(
+        IReadOnlyCollection<Guid> chunkIds, 
+        CancellationToken cancellationToken)
+    {
+        var organizationId = await knowledgeSearchAccessService.GetSearchableOrganizationIdAsync(cancellationToken);
+        var settings = embeddingOptions.Value;
+        if (!settings.Enabled || chunkIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await documentPassageSearch.GetSearchableChunkIdsAsync(
+            organizationId, EmbeddingProfile.Create(settings).Id, chunkIds, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<KnowledgePassage>> SearchCoreAsync(
+        string question,
+        Func<long, Task>? recordUsageAsync,
         CancellationToken cancellationToken,
         int limit)
     {
@@ -47,12 +76,18 @@ internal sealed class DocumentKnowledgeRetriever(
                 retryDelay > TimeSpan.Zero ? retryDelay : TimeSpan.Zero);
         }
 
-        var questionVector = await EmbedQuestionAsync(preparedQuestion, embeddingSettings, cancellationToken);
-        
+        var embedding = await EmbedQuestionAsync(preparedQuestion, embeddingSettings, cancellationToken);
+        if (recordUsageAsync is not null && embedding.InputTokens is >= 0)
+        {
+            await recordUsageAsync(embedding.InputTokens.Value);
+        }
+
+        embedding.Validate(expectedCount: 1, dimensions: embeddingSettings.Dimensions);
+
         return await documentPassageSearch.SearchAsync(
             authorizedOrganizationId, 
             activeEmbeddingProfile.Id, 
-            questionVector, 
+            embedding.Vectors[0].Vector,
             limit, 
             cancellationToken);
     }
@@ -78,7 +113,7 @@ internal sealed class DocumentKnowledgeRetriever(
         return (trimmedQuestion, tokenCount);
     }
 
-    private async Task<ReadOnlyMemory<float>> EmbedQuestionAsync(
+    private async Task<EmbeddingBatchResult> EmbedQuestionAsync(
         string preparedQuestion, 
         EmbeddingOptions embeddingSettings, 
         CancellationToken cancellationToken)
@@ -86,18 +121,13 @@ internal sealed class DocumentKnowledgeRetriever(
         using var embeddingTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         embeddingTimeout.CancelAfter(TimeSpan.FromSeconds(embeddingSettings.RequestTimeoutSeconds));
 
-        EmbeddingBatchResult embeddingResponse;
         try
         {
-            embeddingResponse = await embeddingProvider.GenerateAsync([preparedQuestion], embeddingTimeout.Token);
+            return await embeddingProvider.GenerateAsync([preparedQuestion], embeddingTimeout.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new EmbeddingException("provider_timeout", true);
         }
-
-        embeddingResponse.Validate(expectedCount: 1, dimensions: embeddingSettings.Dimensions);
-        
-        return embeddingResponse.Vectors[0].Vector;
     }
 }
