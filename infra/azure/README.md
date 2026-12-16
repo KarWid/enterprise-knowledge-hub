@@ -221,8 +221,17 @@ Remove-Item Env:ConnectionStrings__EnterpriseKnowledgeHubDbConnectionString
 
 ## GitHub Actions setup
 
-Deployment workflows run after a push to `master`. The infrastructure workflow
-also has a manual trigger on `master`.
+[Deploy to Azure](../../.github/workflows/deploy.yml) runs after a deployment-related
+push to `master`. It selects the stages affected by the push and runs
+infrastructure first, followed by the API and web. The API stage checks `/health` before the
+web stage can start. If a selected stage fails, later stages in that run stop.
+Changes that Azure already applied stay in place.
+
+To deploy manually, choose **Deploy to Azure** on `master` and select `all`,
+`infrastructure`, `api`, or `web`. Apply any required [SQL migrations](#run-ef-core-migrations-manually)
+as a SQL administrator before deploying the API version that needs them. For a
+new environment, provision infrastructure first so you can set the app and
+registry variables and the Static Web Apps token before publishing the applications.
 
 ### 1. Configure Azure login with OpenID Connect
 
@@ -256,9 +265,9 @@ Create a Microsoft Entra application/service principal for GitHub Actions and co
 
 The same `AZURE_TENANT_ID` is passed as the Storage Event webhook tenant because
 the webhook application and Event Grid service principal belong to the workforce
-tenant. The infrastructure workflow can also be started manually. Use that
-manual trigger for phase two after changing `DEPLOY_STORAGE_EVENT_SUBSCRIPTION`
-to `true`; changing a repository variable by itself does not trigger a workflow.
+tenant. For phase two, set `DEPLOY_STORAGE_EVENT_SUBSCRIPTION` to `true` after
+the webhook and its permissions are ready, then run **Deploy to Azure** with
+target `infrastructure`. Changing a repository variable by itself does not trigger a workflow.
 
 `ENTRA_API_CLIENT_ID` must be the API registration's raw client ID (a GUID), not
 the full scope URI. This External ID API issues access tokens whose `aud` claim
@@ -305,14 +314,14 @@ limits to stay within the deployed limits. See [regional availability](https://l
 
 Bicep disables key authentication and assigns `Cognitive Services OpenAI User`
 on the account to the API's managed identity. App Service receives the embedding
-settings from the same Bicep module that manages its other settings. Rerun the
-infrastructure workflow on `master` after changing these variables.
+settings from the same Bicep module that manages its other settings. Run
+**Deploy to Azure** with target `infrastructure` on `master` after changing these variables.
 
 ### Azure OpenAI chat
 
 Keep `DEPLOY_AZURE_OPENAI=true` and `ENABLE_EMBEDDINGS=true` for the chat
 endpoint. Set the following GitHub repository variables and run
-**Deploy Azure infrastructure** on `master`.
+**Deploy to Azure** with target `infrastructure` on `master`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

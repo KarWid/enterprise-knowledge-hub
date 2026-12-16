@@ -1,0 +1,120 @@
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - infra/azure/**
+      - src/Api/**
+      - src/BuildingBlocks/**
+      - src/Modules/**
+      - src/Web/**
+      - .dockerignore
+      - .github/workflows/azure-infrastructure.yml
+      - .github/workflows/deploy-api.yml
+      - .github/workflows/deploy-web.yml
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Stages to deploy
+        type: choice
+        default: all
+        options:
+          - all
+          - infrastructure
+          - api
+          - web
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-deployment
+  queue: max
+
+jobs:
+  plan:
+    name: Select deployment stages
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      infrastructure: ${{ steps.select.outputs.infrastructure }}
+      api: ${{ steps.select.outputs.api }}
+      web: ${{ steps.select.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select stages from the target or changed paths
+        id: select
+        shell: bash
+        env:
+          DEPLOY_TARGET: ${{ inputs.target }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            case "$DEPLOY_TARGET" in
+              all|infrastructure|api|web) ;;
+              *) echo "Unknown deployment target" >&2; exit 1 ;;
+            esac
+          elif ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            echo "Previous commit unavailable. Selecting all stages."
+            DEPLOY_TARGET=all
+          fi
+
+          select_stage() {
+            local stage="$1"
+            shift
+            local selected=false
+
+            if [[ "$DEPLOY_TARGET" == all || "$DEPLOY_TARGET" == "$stage" ]]; then
+              selected=true
+            elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+              local changed_paths
+              changed_paths=$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" -- "$@")
+              if [[ -n "$changed_paths" ]]; then
+                selected=true
+              fi
+            fi
+
+            echo "$stage=$selected" >> "$GITHUB_OUTPUT"
+          }
+
+          select_stage infrastructure infra/azure .github/workflows/azure-infrastructure.yml
+          select_stage api src/Api src/BuildingBlocks src/Modules .dockerignore .github/workflows/deploy-api.yml
+          select_stage web src/Web .github/workflows/deploy-web.yml
+
+  infrastructure:
+    needs: plan
+    if: needs.plan.outputs.infrastructure == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/azure-infrastructure.yml
+
+  api:
+    needs: [plan, infrastructure]
+    if: >-
+      ${{ !cancelled() &&
+          needs.plan.result == 'success' &&
+          needs.plan.outputs.api == 'true' &&
+          (needs.plan.outputs.infrastructure == 'false' || needs.infrastructure.result == 'success') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-api.yml
+
+  web:
+    needs: [plan, infrastructure, api]
+    if: >-
+      ${{ !cancelled() &&
+          needs.plan.result == 'success' &&
+          needs.plan.outputs.web == 'true' &&
+          (needs.plan.outputs.infrastructure == 'false' || needs.infrastructure.result == 'success') &&
+          (needs.plan.outputs.api == 'false' || needs.api.result == 'success') }}
+    uses: ./.github/workflows/deploy-web.yml
+    secrets:
+      AZURE_STATIC_WEB_APPS_API_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
