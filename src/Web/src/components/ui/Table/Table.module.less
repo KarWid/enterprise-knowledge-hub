@@ -1,0 +1,38 @@
+@import "../../../styles/variables.less";
+
+.container {
+  min-width: 0;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+
+  caption {
+    caption-side: top;
+    text-align: start;
+    font-weight: 600;
+    color: @text-primary;
+  }
+
+  th,
+  td {
+    border-bottom: 1px solid @border-light;
+    padding: 10px 12px;
+    text-align: start;
+
+    &[data-align="center"] {
+      text-align: center;
+    }
+
+    &[data-align="end"] {
+      text-align: end;
+    }
+  }
+
+  tbody th {
+    font-weight: 500;
+  }
+}

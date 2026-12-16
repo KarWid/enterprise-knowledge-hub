@@ -20,10 +20,64 @@ internal sealed class AzureOpenAIChatCompletionProvider(
 
     public bool IsConfigured => embeddingOptions.Value.Enabled && !string.IsNullOrWhiteSpace(chatOptions.Value.DeploymentName);
 
-    public async Task<TResponse?> CompleteAsync<TResponse>(
+    public Task<TResponse?> CompleteAsync<TResponse>(
         string systemInstruction,
         string question,
         IReadOnlyList<ChatSource> sources,
+        IChatResponseSchema<TResponse> responseSchema,
+        CancellationToken cancellationToken) where TResponse : class =>
+            CompleteCoreAsync(
+                systemInstruction, 
+                new ChatUserInput(question, sources), 
+                responseSchema,
+                recordUsageAsync: null, 
+                cancellationToken);
+
+    public Task<TResponse?> CompleteWithUsageAsync<TResponse>(
+        string systemInstruction,
+        string question,
+        IReadOnlyList<ChatSource> sources,
+        IChatResponseSchema<TResponse> responseSchema,
+        IReadOnlyList<ChatHistoryTurn> history,
+        Func<ChatTokenUsage, Task> recordUsageAsync,
+        CancellationToken cancellationToken,
+        string? resolvedQuestion = null) where TResponse : class =>
+            CompleteCoreAsync(
+                systemInstruction,
+                new ChatUserInput(
+                    question, 
+                    sources, 
+                    history.Count == 0 ? null : history, 
+                    resolvedQuestion),
+                responseSchema, 
+                recordUsageAsync, 
+                cancellationToken);
+
+    private async Task<TResponse?> CompleteCoreAsync<TResponse>(
+        string systemInstruction,
+        ChatUserInput input,
+        IChatResponseSchema<TResponse> responseSchema,
+        Func<ChatTokenUsage, Task>? recordUsageAsync,
+        CancellationToken cancellationToken) where TResponse : class
+    {
+        var completion = await RequestCompletionAsync(systemInstruction, input, responseSchema, cancellationToken);
+        
+        if (recordUsageAsync is not null && completion?.Usage is { ValueKind: JsonValueKind.Object } usage)
+        {
+            var inputTokens = ReadTokenCount(usage, "prompt_tokens");
+            var outputTokens = ReadTokenCount(usage, "completion_tokens");
+            if (inputTokens.HasValue || outputTokens.HasValue)
+            {
+                await recordUsageAsync(new ChatTokenUsage(inputTokens, outputTokens));
+            }
+        }
+
+        return ReadContent<TResponse>(completion);
+    }
+
+    private async Task<AzureChatCompletionResponse?> RequestCompletionAsync<TResponse>(
+        string systemInstruction,
+        ChatUserInput input,
         IChatResponseSchema<TResponse> responseSchema,
         CancellationToken cancellationToken) where TResponse : class
     {
@@ -47,7 +101,7 @@ internal sealed class AzureOpenAIChatCompletionProvider(
                 messages = new[]
                 {
                     new { role = "system", content = systemInstruction },
-                    new { role = "user", content = JsonSerializer.Serialize(new { question, sources }, JsonSerializerOptions.Web) }
+                    new { role = "user", content = JsonSerializer.Serialize(input, JsonSerializerOptions.Web) }
                 },
                 max_completion_tokens = chatOptions.Value.MaxOutputTokenCount,
                 response_format = new
@@ -63,25 +117,8 @@ internal sealed class AzureOpenAIChatCompletionProvider(
             using var client = httpClientFactory.CreateClient(HttpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             response.EnsureSuccessStatusCode();
-            
-            var completion = await response.Content.ReadFromJsonAsync<AzureChatCompletionResponse>(timeout.Token);
-            if (completion?.Choices is not [{ } choice])
-            {
-                throw new ChatCompletionException("chat_invalid_response");
-            }
 
-            if (choice.FinishReason == "content_filter" || !string.IsNullOrWhiteSpace(choice.Message?.Refusal))
-            {
-                return null;
-            }
-
-            if (choice.FinishReason != "stop" || string.IsNullOrWhiteSpace(choice.Message?.Content))
-            {
-                throw new ChatCompletionException("chat_invalid_response");
-            }
-
-            return JsonSerializer.Deserialize<TResponse>(choice.Message.Content, JsonSerializerOptions.Web)
-                ?? throw new ChatCompletionException("chat_invalid_response");
+            return await response.Content.ReadFromJsonAsync<AzureChatCompletionResponse>(timeout.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -96,6 +133,54 @@ internal sealed class AzureOpenAIChatCompletionProvider(
         catch (AuthenticationFailedException)
         {
             throw new ChatCompletionException("chat_provider_authentication_failed", unavailable: true);
+        }
+        catch (JsonException)
+        {
+            throw new ChatCompletionException("chat_invalid_response");
+        }
+    }
+
+    private static long? ReadTokenCount(JsonElement usage, string propertyName)
+    {
+        if (!usage.TryGetProperty(propertyName, out var value) || value.ValueKind != JsonValueKind.Number)
+        {
+            return null;
+        }
+
+        if (!value.TryGetInt64(out var count) || count < 0)
+        {
+            return null;
+        }
+
+        return count;
+    }
+
+    private static TResponse? ReadContent<TResponse>(AzureChatCompletionResponse? completion) where TResponse : class
+    {
+        try
+        {
+            // Validate the single expected choice after the optional usage callback.
+            if (completion?.Choices is not { ValueKind: JsonValueKind.Array } choices
+                || choices.Deserialize<AzureChatCompletionChoice?[]>(JsonSerializerOptions.Web) is not [{ } choice])
+            {
+                throw new ChatCompletionException("chat_invalid_response");
+            }
+
+            // Azure can return a refusal or filter the output without usable response content.
+            if (choice.FinishReason == "content_filter" || !string.IsNullOrWhiteSpace(choice.Message?.Refusal))
+            {
+                return null;
+            }
+
+            // A normal stop and nonempty content are required for structured output.
+            if (choice.FinishReason != "stop" || string.IsNullOrWhiteSpace(choice.Message?.Content))
+            {
+                throw new ChatCompletionException("chat_invalid_response");
+            }
+
+            // Azure wraps the JSON produced by the model in the message's content string.
+            return JsonSerializer.Deserialize<TResponse>(choice.Message.Content, JsonSerializerOptions.Web)
+                ?? throw new ChatCompletionException("chat_invalid_response");
         }
         catch (JsonException)
         {

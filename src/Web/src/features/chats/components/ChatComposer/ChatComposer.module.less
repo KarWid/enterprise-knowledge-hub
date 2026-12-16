@@ -1,0 +1,27 @@
+@import "../../../../styles/variables.less";
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  background: #f9fafb;
+  border: 1px solid @border-light;
+  border-radius: 12px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.composer .sendButton {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.15rem;
+  line-height: 1;
+}

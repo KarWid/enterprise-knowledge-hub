@@ -1,12 +1,10 @@
 name: Deploy web
 
 on:
-  # Static Web Apps deployment is restricted to the master branch as well.
-  push:
-    branches: [master]
-    paths:
-      - src/Web/**
-      - .github/workflows/deploy-web.yml
+  workflow_call:
+    secrets:
+      AZURE_STATIC_WEB_APPS_API_TOKEN:
+        required: true
 
 permissions:
   contents: read

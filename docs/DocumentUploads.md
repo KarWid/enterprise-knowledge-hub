@@ -355,7 +355,7 @@ validation in phase 3 checks the authenticated handshake.
    `STORAGE_EVENTS_SENDER_APPLICATION_ID=<verified-Microsoft.EventGrid-app-ID>`.
    The workflow reuses `AZURE_TENANT_ID` as `storageEventsTenantId`. Leave
    `DEPLOY_STORAGE_EVENT_SUBSCRIPTION=false`.
-   Run `Deploy Azure infrastructure` on the branch containing these Bicep changes.
+   Run **Deploy to Azure** on `master` with target `infrastructure`.
    This preparation run also creates/reuses the system topic, its system-assigned
    identity, a dedicated Standard GPv2 / Hot / LRS storage account containing the
    private `document-upload-events-deadletter` container, and the topic identity's
@@ -363,7 +363,7 @@ validation in phase 3 checks the authenticated handshake.
    observes the original documents account. The API's BlobStorage settings and
    webhook ExpectedSource remain pointed at the original account. This run does
    not create the subscription yet. Deploy the API code through
-   the existing API workflow if it is not already deployed. Confirm it is running,
+   **Deploy to Azure** with target `api` if it is not already deployed. Confirm it is running,
    Always On is true (already supported on B1/S1/P0v3), `StorageEvents__Enabled`
    is true, the tenant/audience/sender settings match the Entra setup, and
    unauthenticated POSTs to `/webhooks/storage-events` return 401.
@@ -379,7 +379,7 @@ validation in phase 3 checks the authenticated handshake.
    Azure Resource Manager does not guarantee that Event Grid already sees it.
    Only after the authenticated webhook and permissions are ready, set the GitHub repository
    variable `DEPLOY_STORAGE_EVENT_SUBSCRIPTION=true` and manually run the
-   `Deploy Azure infrastructure` workflow again on the same branch/version.
+   **Deploy to Azure** with target `infrastructure` again on `master`.
    It reuses the prepared resources and creates the webhook event subscription.
    Delivery uses Entra app authentication; dead-lettering uses the system topic
    managed identity. The subscription explicitly uses EventGridSchema, BlobCreated,

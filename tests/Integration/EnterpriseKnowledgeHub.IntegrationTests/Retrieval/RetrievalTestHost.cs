@@ -3,6 +3,7 @@ using System.Security.Claims;
 using EnterpriseKnowledgeHub.BuildingBlocks.Application.Knowledge;
 using EnterpriseKnowledgeHub.BuildingBlocks.Application.Security;
 using EnterpriseKnowledgeHub.IntegrationTests.Embeddings;
+using EnterpriseKnowledgeHub.Modules.Chat.Persistence;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Persistence;
 using EnterpriseKnowledgeHub.Modules.Organizations.Domain;
@@ -16,6 +17,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -27,6 +29,7 @@ internal sealed class RetrievalTestHost : IDisposable
 {
     private readonly ApiWebApplicationFactory factory = new();
     private readonly SqliteConnection organizationsConnection = new("Data Source=:memory:");
+    private readonly SqliteConnection chatConnection = new("Data Source=:memory:");
     private readonly WebApplicationFactory<Program> application;
     private readonly KnowledgeQueryCounter queryCounter = new();
     private readonly Guid userId = Guid.NewGuid();
@@ -39,6 +42,7 @@ internal sealed class RetrievalTestHost : IDisposable
     {
         Embeddings.Options.Enabled = embeddingsEnabled;
         organizationsConnection.Open();
+        chatConnection.Open();
         application = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
@@ -63,6 +67,13 @@ internal sealed class RetrievalTestHost : IDisposable
                 services.RemoveAll<DbContextOptions<OrganizationsDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<OrganizationsDbContext>>();
                 services.AddDbContext<OrganizationsDbContext>(options => options.UseSqlite(organizationsConnection));
+
+                services.RemoveAll<DbContextOptions<ChatDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<ChatDbContext>>();
+                services.AddDbContext<ChatDbContext>(options => options
+                    .UseSqlite(chatConnection)
+                    .ReplaceService<IModelCustomizer, ChatSqliteModelCustomizer>());
+
                 services.RemoveAll<IUserInfoService>();
                 services.AddSingleton<IUserInfoService>(new TestUserInfo(userId));
                 services.AddSingleton(Options.Create(Embeddings.Options));
@@ -87,6 +98,7 @@ internal sealed class RetrievalTestHost : IDisposable
     public async Task<Guid> AddOrganizationAsync(string name, OrganizationRole? role)
     {
         await using var scope = application.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ChatDbContext>().Database.EnsureCreatedAsync();
         var db = scope.ServiceProvider.GetRequiredService<OrganizationsDbContext>();
         await db.Database.EnsureCreatedAsync();
         var organization = Organization.Create(name);
@@ -134,7 +146,29 @@ internal sealed class RetrievalTestHost : IDisposable
     {
         factory.Dispose();
         organizationsConnection.Dispose();
+        chatConnection.Dispose();
         Embeddings.Dispose();
+    }
+
+    private sealed class ChatSqliteModelCustomizer(ModelCustomizerDependencies dependencies)
+        : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+
+            // EF Core's SQLite provider cannot translate ordering or range comparisons on DateTimeOffset.
+            // Store UTC ticks as integers in the test database so queries can sort and filter conversation history in SQL.
+            var converter = new ValueConverter<DateTimeOffset, long>(
+                value => value.UtcTicks, ticks => new DateTimeOffset(ticks, TimeSpan.Zero));
+            foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetProperties()))
+            {
+                if (property.ClrType == typeof(DateTimeOffset))
+                {
+                    property.SetValueConverter(converter);
+                }
+            }
+        }
     }
 
     private sealed record TestUserInfo(Guid UserId) : IUserInfo, IUserInfoService

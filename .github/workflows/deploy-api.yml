@@ -1,16 +1,7 @@
 name: Deploy API
 
 on:
-  # An API deployment is created only for commits that reached master.
-  push:
-    branches: [master]
-    paths:
-      - src/Api/**
-      - src/BuildingBlocks/**
-      - src/Modules/**
-      - src/Api/Dockerfile
-      - .dockerignore
-      - .github/workflows/deploy-api.yml
+  workflow_call:
 
 permissions:
   contents: read
@@ -67,3 +58,31 @@ jobs:
             --name "${{ vars.AZURE_API_APP_NAME }}" \
             --container-image-name "${acr_login_server}/enterprise-knowledge-hub-api:${GITHUB_SHA}" \
             --container-registry-url "https://${acr_login_server}"
+
+      - name: Wait for API health
+        shell: bash
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          API_APP_NAME: ${{ vars.AZURE_API_APP_NAME }}
+        run: |
+          host=$(az webapp show \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$API_APP_NAME" \
+            --query defaultHostName \
+            --output tsv)
+
+          for attempt in {1..30}; do
+            # /health returns HTTP 200 even when the database is unavailable.
+            if curl --fail --silent --show-error --max-time 10 "https://${host}/health" |
+              jq --exit-status '.status == "healthy"' >/dev/null; then
+              echo "API is healthy."
+              exit 0
+            fi
+
+            if [[ "$attempt" != 30 ]]; then
+              sleep 10
+            fi
+          done
+
+          echo "API did not become healthy after deployment." >&2
+          exit 1

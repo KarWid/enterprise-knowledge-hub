@@ -23,7 +23,7 @@ namespace EnterpriseKnowledgeHub.IntegrationTests.Chat;
 public sealed class ChatEndpointTests
 {
     private const string Question = "Where do I file a leave request?";
-    private const string AskEndpoint = "/api/chat/ask";
+    private const string ConversationsEndpoint = "/api/chat/conversations";
 
     [SqlServerFact]
     public async Task EmployeeReceivesCitationsOnlyFromTheSelectedOrganization()
@@ -55,12 +55,12 @@ public sealed class ChatEndpointTests
         using var client = CreateClient(host, organization);
 
         // Act
-        using var response = await client.PostAsJsonAsync(AskEndpoint, new AskQuestionRequest(Question));
+        using var response = await AskInNewConversationAsync(client, Question);
 
         // Assert
         AssertWithMessage("An employee in the selected organization should receive HTTP 200.", () => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
         
-        var result = await AssertWithMessageAsync("The successful response should contain a chat answer.", async () => Assert.IsType<AskQuestionResponse>(await response.Content.ReadFromJsonAsync<AskQuestionResponse>()));
+        var result = await AssertWithMessageAsync("The successful response should contain a chat answer.", async () => Assert.IsType<ChatTurnResponse>(await response.Content.ReadFromJsonAsync<ChatTurnResponse>()));
         AssertWithMessage("The endpoint should return the model's answer with its verified citation marker.", () => Assert.Equal("File the request in the HR portal. [S1]", result.Answer));
         
         var citation = AssertWithMessage("The answer should contain exactly one citation.", () => Assert.Single(result.Citations));
@@ -90,7 +90,7 @@ public sealed class ChatEndpointTests
         using var client = CreateClient(host, selectedOrganization, signedIn);
 
         // Act
-        using var response = await client.PostAsJsonAsync(AskEndpoint, new AskQuestionRequest(Question));
+        using var response = await AskInConversationAsync(client, Guid.NewGuid(), Question);
 
         // Assert
         AssertWithMessage($"Chat should return {expected} for a caller without access (signed in: {signedIn}).", () => Assert.Equal(expected, response.StatusCode));
@@ -106,7 +106,7 @@ public sealed class ChatEndpointTests
         var organization = await host.AddOrganizationAsync("Handbook", OrganizationRole.Employee);
         using var client = CreateClient(host, organization);
 
-        using var response = await client.PostAsJsonAsync(AskEndpoint, new AskQuestionRequest("  "));
+        using var response = await AskInNewConversationAsync(client, "  ");
 
         AssertWithMessage("A whitespace-only question should return HTTP 400.", () => Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode));
         AssertWithMessage("A whitespace-only question should never be embedded.", () => Assert.Empty(host.QuestionProvider.Inputs));
@@ -123,11 +123,11 @@ public sealed class ChatEndpointTests
         using var client = CreateClient(host, organization);
 
         // Act
-        using var response = await client.PostAsJsonAsync(AskEndpoint, new AskQuestionRequest(Question));
+        using var response = await AskInNewConversationAsync(client, Question);
 
         // Assert
         AssertWithMessage("A valid question with no matching passages should return HTTP 200.", () => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
-        var result = await AssertWithMessageAsync("Empty retrieval should still return a chat response.", async () => Assert.IsType<AskQuestionResponse>(await response.Content.ReadFromJsonAsync<AskQuestionResponse>()));
+        var result = await AssertWithMessageAsync("Empty retrieval should still return a chat response.", async () => Assert.IsType<ChatTurnResponse>(await response.Content.ReadFromJsonAsync<ChatTurnResponse>()));
         AssertWithMessage("The answer should explain that the knowledge base had insufficient information.", () => Assert.Contains("couldn't find enough information", result.Answer));
         AssertWithMessage("Empty retrieval should return no citations.", () => Assert.Empty(result.Citations));
         AssertWithMessage("Empty retrieval should skip the completion provider.", () => Assert.Empty(completion.Calls));
@@ -148,12 +148,12 @@ public sealed class ChatEndpointTests
         using var client = CreateClient(host, organization);
 
         // Act
-        using var response = await client.PostAsJsonAsync(AskEndpoint, new AskQuestionRequest(Question));
+        using var response = await AskInNewConversationAsync(client, Question);
 
         // Assert
         AssertWithMessage("An unknown citation should produce a fallback answer with HTTP 200.", () => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
         
-        var result = await AssertWithMessageAsync("Rejecting an unknown citation should still return a chat response.", async () => Assert.IsType<AskQuestionResponse>(await response.Content.ReadFromJsonAsync<AskQuestionResponse>()));
+        var result = await AssertWithMessageAsync("Rejecting an unknown citation should still return a chat response.", async () => Assert.IsType<ChatTurnResponse>(await response.Content.ReadFromJsonAsync<ChatTurnResponse>()));
         AssertWithMessage("An answer with an unknown citation should be replaced by the insufficient-information message.", () => Assert.Contains("couldn't find enough information", result.Answer));
         AssertWithMessage("The fallback answer should contain no citations.", () => Assert.Empty(result.Citations));
         AssertWithMessage("The endpoint should inspect one model response before returning the fallback.", () => Assert.Single(completion.Calls));
@@ -168,7 +168,7 @@ public sealed class ChatEndpointTests
         using var client = CreateClient(host, organization);
 
         // Act
-        using var response = await client.PostAsJsonAsync(AskEndpoint, new AskQuestionRequest(Question));
+        using var response = await AskInNewConversationAsync(client, Question);
 
         // Assert
         AssertWithMessage("Chat should return HTTP 503 when no model deployment is configured.", () => Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode));
@@ -177,6 +177,20 @@ public sealed class ChatEndpointTests
         AssertWithMessage("The API error code should identify the missing chat deployment configuration.", () => Assert.Equal("chat_not_configured", error.Code));
         AssertWithMessage("The endpoint should reject missing chat configuration before embedding the question.", () => Assert.Empty(host.QuestionProvider.Inputs));
     }
+
+    private static async Task<HttpResponseMessage> AskInNewConversationAsync(HttpClient client, string question)
+    {
+        using var response = await client.PostAsync(ConversationsEndpoint, content: null);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var conversation = Assert.IsType<ConversationSummaryResponse>(
+            await response.Content.ReadFromJsonAsync<ConversationSummaryResponse>());
+
+        return await AskInConversationAsync(client, conversation.Id, question);
+    }
+
+    private static Task<HttpResponseMessage> AskInConversationAsync(HttpClient client, Guid conversationId, string question) =>
+        client.PostAsJsonAsync($"{ConversationsEndpoint}/{conversationId}/questions",
+            new ConversationQuestionRequest { Question = question });
 
     private static RetrievalTestHost CreateHost(FakeCompletionProvider? completion = null, FixedRetriever? retriever = null) =>
         new(configureServices: services =>

@@ -7,7 +7,8 @@ import { UserOnboardingStatusType } from "../services/api/enums";
 import { CreateOrganizationPage } from "../features/onboarding/CreateOrganizationPage";
 import { AcceptInvitationPage } from "../features/onboarding/AcceptInvitationPage";
 import { AccessDeniedPage } from "../features/onboarding/AccessDeniedPage";
-import { ChatsPage } from "../features/chats/ChatsPage";
+import { ChatsPage } from "../features/chats/ChatsPage/ChatsPage";
+import { UsagePage } from "../features/chats/UsagePage/UsagePage";
 import { DocumentsPage } from "../features/documents/DocumentsPage/DocumentsPage";
 import { AuthLoadingPage } from "./AuthLoadingPage";
 import { ErrorModal } from "../components/ErrorModal/ErrorModal";
@@ -99,6 +100,10 @@ function AppShell() {
             <span className={styles.navIcon}>📄</span>
             {t("nav.documents")}
           </NavLink>
+          <NavLink to="/usage" className={navClass}>
+            <span className={styles.navIcon} aria-hidden="true">📊</span>
+            {t("nav.usage")}
+          </NavLink>
         </div>
       </nav>
 
@@ -106,6 +111,7 @@ function AppShell() {
         <Routes>
           <Route path="/chats" element={<ChatsPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/usage" element={<UsagePage />} />
           <Route path="*" element={<Navigate to="/chats" replace />} />
         </Routes>
       </main>
