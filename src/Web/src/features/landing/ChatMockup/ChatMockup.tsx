@@ -1,4 +1,7 @@
 import { useTranslation } from 'react-i18next';
+import { login } from '../../../auth/authService';
+import { ChatComposer } from '../../chats/components/ChatComposer/ChatComposer';
+import { ChatConversationTurn } from '../../chats/components/ChatConversationTurn/ChatConversationTurn';
 import styles from './ChatMockup.module.less';
 
 export function ChatMockup() {
@@ -10,23 +13,27 @@ export function ChatMockup() {
         <span className={styles.dot} />
         <span className={styles.dot} />
         <span className={styles.dot} />
-        <span className={styles.titleBarLabel}>{t('landing.chatMockup.aiLabel')}</span>
+        <h2 className={styles.titleBarLabel}>{t('landing.chatMockup.aiLabel')}</h2>
       </div>
 
       <div className={styles.messages}>
-        <div className={styles.userMessage}>
-          <p>{t('landing.chatMockup.userMessage')}</p>
-        </div>
-
-        <div className={styles.aiMessage}>
-          <div className={styles.aiAvatar}>✦</div>
-          <p>{t('landing.chatMockup.aiMessage')}</p>
-        </div>
+        <ChatConversationTurn
+          turn={{
+            question: t('landing.chatMockup.userMessage'),
+            answer: t('landing.chatMockup.aiMessage'),
+            citations: [{
+              id: 'S1',
+              documentTitle: t('landing.chatMockup.sourceTitle'),
+              text: t('landing.chatMockup.sourceText'),
+            }],
+          }}
+        />
       </div>
 
       <div className={styles.inputBar}>
-        <span className={styles.inputPlaceholder}>Ask anything…</span>
-        <button className={styles.sendButton} aria-label="Send">↑</button>
+        <ChatComposer actionLabel={t('landing.chatMockup.signInToAsk')} onAction={login}>
+          <span className={styles.inputPlaceholder}>{t('landing.chatMockup.signInToAsk')}</span>
+        </ChatComposer>
       </div>
     </div>
   );

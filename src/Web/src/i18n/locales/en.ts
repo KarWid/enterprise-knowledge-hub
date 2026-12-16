@@ -55,6 +55,7 @@ const en = {
     firstQuestion: "Ask a question about your organization’s documents.",
     question: "Your question",
     followUp: "Follow-up question",
+    questionPlaceholder: "Ask anything…",
     sendQuestion: "Send question",
     waitingForAnswer: "Waiting for an answer…",
     you: "You",
@@ -207,10 +208,12 @@ const en = {
       copyright: "© 2026 Enterprise Knowledge Hub. All rights reserved.",
     },
     chatMockup: {
-      userMessage: "What is our vacation policy?",
-      aiMessage:
-        "Based on your HR documentation, employees are entitled to 26 days of paid leave per year. Unused days can be carried over to the next year, up to a maximum of 10 days.",
-      aiLabel: "Knowledge Hub",
+      userMessage: "How do I request time off?",
+      aiMessage: "Submit your request in the HR portal. Your manager will review it. [S1]",
+      aiLabel: "Knowledge Hub · Sample chat",
+      sourceTitle: "Employee handbook",
+      sourceText: "Submit time-off requests through the HR portal for your manager to review.",
+      signInToAsk: "Sign in to ask a question",
     },
   },
 } as const;

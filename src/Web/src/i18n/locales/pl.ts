@@ -55,6 +55,7 @@ const pl = {
     firstQuestion: "Zadaj pytanie dotyczące dokumentów Twojej organizacji.",
     question: "Twoje pytanie",
     followUp: "Pytanie uzupełniające",
+    questionPlaceholder: "Zadaj pytanie…",
     sendQuestion: "Wyślij pytanie",
     waitingForAnswer: "Oczekiwanie na odpowiedź…",
     you: "Ty",
@@ -206,10 +207,12 @@ const pl = {
       copyright: "© 2026 Enterprise Knowledge Hub. Wszelkie prawa zastrzeżone.",
     },
     chatMockup: {
-      userMessage: "Jaka jest polityka urlopowa?",
-      aiMessage:
-        "Na podstawie dokumentacji HR pracownicy mają prawo do 26 dni płatnego urlopu w roku. Niewykorzystane dni można przenosić na kolejny rok, maksymalnie 10 dni.",
-      aiLabel: "Knowledge Hub",
+      userMessage: "Jak złożyć wniosek urlopowy?",
+      aiMessage: "Złóż wniosek w portalu HR. Twój przełożony go rozpatrzy. [S1]",
+      aiLabel: "Knowledge Hub · Przykładowy czat",
+      sourceTitle: "Podręcznik pracownika",
+      sourceText: "Wnioski urlopowe składa się w portalu HR. Rozpatruje je przełożony.",
+      signInToAsk: "Zaloguj się, aby zadać pytanie",
     },
   },
 } as const;

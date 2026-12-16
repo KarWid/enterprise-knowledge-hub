@@ -8,10 +8,12 @@
   }
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
+.form .question {
+  display: block;
+  background: transparent;
+  border-color: transparent;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
