@@ -2,60 +2,22 @@
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: minmax(210px, min(46%, 435px)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 20px;
+  min-height: 0;
+  min-width: 0;
 }
 
-.history {
-  display: grid;
-  gap: 14px;
-}
-
-.history p,
 .placeholder {
   margin: 0;
   color: @text-secondary;
 }
 
-.conversations {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 55dvh;
-  overflow: auto;
-}
-
-.conversationLink {
-  width: 100%;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: @text-primary;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-
-  &:hover,
-  &[aria-pressed="true"] {
-    background: #eaf1ff;
-    color: @color-accent-hover;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
 @media (max-width: 930px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .conversations {
-    max-height: 24dvh;
+    grid-template-rows: fit-content(52%) minmax(0, 1fr);
+    gap: 12px;
   }
 }

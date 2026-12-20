@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using EnterpriseKnowledgeHub.Api.Authorization;
 using EnterpriseKnowledgeHub.Api.Mappers;
 using EnterpriseKnowledgeHub.Contracts.Chat;
@@ -31,11 +32,18 @@ public sealed class ChatController(IMediator mediator) : ApiControllerBase
 
     [HttpGet("conversations")]
     [SwaggerOperation(OperationId = "GetChatConversations")]
-    [ProducesResponseType(typeof(IReadOnlyList<ConversationSummaryResponse>), StatusCodes.Status200OK)]
-    public async Task<IReadOnlyList<ConversationSummaryResponse>> List(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ConversationPageResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ConversationPageResponse>> List(
+        CancellationToken cancellationToken,
+        [FromQuery, StringLength(64)] string? cursor = null)
     {
-        var result = await mediator.Send(new ListConversationsQuery(), cancellationToken);
-        return result.Select(ChatMapper.MapConversationSummary).ToArray();
+        if (!ChatMapper.TryParseConversationCursor(cursor, out var parsedCursor))
+        {
+            return BadRequest(new ErrorResult("invalid_conversation_cursor", "The conversation cursor is invalid."));
+        }
+
+        var result = await mediator.Send(new ListConversationsQuery(parsedCursor), cancellationToken);
+        return ChatMapper.MapConversationPage(result);
     }
 
     [HttpGet("conversations/{conversationId:guid}")]

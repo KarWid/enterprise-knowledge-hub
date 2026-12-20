@@ -153,6 +153,15 @@
         "operationId": "GetChatConversations",
         "parameters": [
           {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
             "name": "X-Organization-Id",
             "in": "header",
             "description": "Organization selected for this request. Access is validated by the API.",
@@ -169,26 +178,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ConversationSummaryResponse"
-                  }
+                  "$ref": "#/components/schemas/ConversationPageResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ConversationSummaryResponse"
-                  }
+                  "$ref": "#/components/schemas/ConversationPageResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ConversationSummaryResponse"
-                  }
+                  "$ref": "#/components/schemas/ConversationPageResponse"
                 }
               }
             }
@@ -2797,6 +2797,25 @@
             "items": {
               "$ref": "#/components/schemas/ChatTurnResponse"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConversationPageResponse": {
+        "required": [
+          "conversations"
+        ],
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationSummaryResponse"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
