@@ -22,6 +22,9 @@ const injectedRtkApi = api.injectEndpoints({
         headers: {
           "X-Organization-Id": queryArg["X-Organization-Id"],
         },
+        params: {
+          cursor: queryArg.cursor,
+        },
       }),
     }),
     getChatConversation: build.query<
@@ -185,8 +188,9 @@ export type CreateChatConversationApiArg = {
   "X-Organization-Id": string;
 };
 export type GetChatConversationsApiResponse =
-  /** status 200 OK */ ConversationSummaryResponse[];
+  /** status 200 OK */ ConversationPageResponse;
 export type GetChatConversationsApiArg = {
+  cursor?: string;
   /** Organization selected for this request. Access is validated by the API. */
   "X-Organization-Id": string;
 };
@@ -284,6 +288,10 @@ export type ConversationSummaryResponse = {
 export type ErrorResult = {
   code?: string | null;
   message?: string | null;
+};
+export type ConversationPageResponse = {
+  conversations: ConversationSummaryResponse[];
+  nextCursor?: string | null;
 };
 export type ChatCitationResponse = {
   id: string;

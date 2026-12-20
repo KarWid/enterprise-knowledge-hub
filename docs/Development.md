@@ -369,6 +369,14 @@ component there and use it from feature pages instead of duplicating markup and
 styles. Keep domain-specific components within their feature until they are
 needed elsewhere.
 
+### Storybook
+
+Keep Storybook examples in `src/Web/stories`, grouped by `ui` or `chat`.
+Run `npm run storybook` from `src/Web` to preview shared controls and chat
+components with sample data. The chat stories include a long thread, Markdown,
+citations, and conversation history. Run `npm run build-storybook` to generate
+the static preview in `src/Web/storybook-static`.
+
 19. API Client
 The frontend should communicate with the backend through a consistent API client.
 Authentication tokens should be handled centrally.

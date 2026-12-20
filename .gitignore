@@ -26,6 +26,7 @@ coverage/
 # Node / React / Vite
 node_modules/
 dist/
+storybook-static/
 .env
 .env.local
 .env.development.local

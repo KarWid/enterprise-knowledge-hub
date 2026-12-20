@@ -381,7 +381,7 @@ the server scopes conversation access to the current Organization and user.
 | Method and route | Behavior |
 | --- | --- |
 | `POST /api/chat/conversations` | Creates an empty conversation and returns its summary with status 201. |
-| `GET /api/chat/conversations` | Lists the caller's conversations in the Organization. |
+| `GET /api/chat/conversations?cursor={cursor}` | Returns up to 20 of the caller's conversations in the Organization, most recently updated first, with `nextCursor` when an older page is available. Omit `cursor` for the first page. |
 | `POST /api/chat/conversations/{conversationId}/questions` | Accepts a JSON `question` up to 4,000 characters and returns the saved turn. |
 | `GET /api/chat/conversations/{conversationId}` | Returns the conversation with its saved questions, answers, and citation snapshots. |
 | `GET /api/chat/usage` | Returns the caller's recorded token totals for the current Organization. |

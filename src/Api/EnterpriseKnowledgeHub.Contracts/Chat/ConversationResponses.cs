@@ -8,6 +8,10 @@ public sealed record ConversationSummaryResponse(
     [property: Required] DateTimeOffset CreatedAt,
     [property: Required] DateTimeOffset UpdatedAt);
 
+public sealed record ConversationPageResponse(
+    [property: Required] IReadOnlyList<ConversationSummaryResponse> Conversations,
+    string? NextCursor);
+
 public sealed record ConversationDetailResponse(
     [property: Required] Guid Id,
     [property: Required] string Title,

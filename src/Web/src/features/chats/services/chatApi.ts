@@ -1,13 +1,14 @@
-import { api } from "../../../services/api/generated/api";
+import {
+  api,
+  type GetChatConversationsApiArg,
+  type GetChatConversationsApiResponse,
+} from "../../../services/api/generated/api";
+
+type ConversationHistoryScope = Omit<GetChatConversationsApiArg, "cursor">;
 
 const chatApi = api.enhanceEndpoints({
   addTagTypes: ["ChatConversations", "ChatConversation", "ChatUsage"],
   endpoints: {
-    getChatConversations: {
-      providesTags: (_result, _error, args) => [
-        { type: "ChatConversations", id: args["X-Organization-Id"] },
-      ],
-    },
     createChatConversation: {
       extraOptions: { maxRetries: 0 },
       invalidatesTags: (result, _error, args) => result ? [
@@ -38,13 +39,34 @@ const chatApi = api.enhanceEndpoints({
       ],
     },
   },
+}).injectEndpoints({
+  endpoints: (build) => ({
+    getChatConversationHistory: build.infiniteQuery<
+      GetChatConversationsApiResponse,
+      ConversationHistoryScope,
+      string | null
+    >({
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+      },
+      query: ({ queryArg, pageParam }) => ({
+        url: "/api/chat/conversations",
+        headers: queryArg,
+        params: pageParam === null ? undefined : { cursor: pageParam },
+      }),
+      providesTags: (_result, _error, args) => [
+        { type: "ChatConversations", id: args["X-Organization-Id"] },
+      ],
+    }),
+  }),
 });
 
 export const {
   useAskChatConversationQuestionMutation,
   useCreateChatConversationMutation,
   useGetChatConversationQuery,
-  useGetChatConversationsQuery,
+  useGetChatConversationHistoryInfiniteQuery,
   useGetChatUsageQuery,
   useGetOrganizationChatUsageQuery,
 } = chatApi;
