@@ -1,3 +1,4 @@
+import Markdown from "react-markdown";
 import { useTranslation } from "react-i18next";
 import type { ChatCitationResponse, ChatTurnResponse } from "../../../../services/api/generated/api";
 import styles from "./ChatConversationTurn.module.less";
@@ -19,7 +20,9 @@ export function ChatConversationTurn({ turn }: { turn: ChatTurnContent }) {
         <span className={styles.avatar} aria-hidden="true">✦</span>
         <div className={styles.answer}>
           <h3 className={styles.speaker}>{t("chat.answer")}</h3>
-          <p>{turn.answer}</p>
+          <div className={styles.markdown}>
+            <Markdown skipHtml disallowedElements={["img"]}>{turn.answer}</Markdown>
+          </div>
           {turn.citations.length > 0 && (
             <ul className={styles.citations} aria-label={t("chat.citations")}>
               {turn.citations.map((citation) => (

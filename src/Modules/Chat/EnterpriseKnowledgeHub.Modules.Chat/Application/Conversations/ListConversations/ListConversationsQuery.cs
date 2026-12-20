@@ -2,4 +2,4 @@ using Mediator;
 
 namespace EnterpriseKnowledgeHub.Modules.Chat.Application.Conversations.ListConversations;
 
-internal sealed record ListConversationsQuery : IRequest<IReadOnlyList<ConversationSummary>>;
+internal sealed record ListConversationsQuery(ConversationCursor? Cursor) : IRequest<ListConversationsResult>;

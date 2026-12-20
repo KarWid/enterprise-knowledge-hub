@@ -1,16 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../../../components/ui/Button/Button";
 import { Card } from "../../../../components/ui/Card/Card";
-import { Heading } from "../../../../components/ui/Heading/Heading";
-import { InlineMessage } from "../../../../components/ui/InlineMessage/InlineMessage";
-import { RetryableError } from "../../../../components/ui/RetryableError/RetryableError";
 import {
   useAskChatConversationQuestionMutation,
   useCreateChatConversationMutation,
-  useGetChatConversationsQuery,
+  useGetChatConversationHistoryInfiniteQuery,
 } from "../../services/chatApi";
 import { Conversation } from "../Conversation/Conversation";
+import { ConversationHistory } from "../ConversationHistory/ConversationHistory";
 import styles from "./OrganizationChats.module.less";
 
 export function OrganizationChats({
@@ -21,11 +18,16 @@ export function OrganizationChats({
   const { t } = useTranslation();
   const organizationHeaders = { "X-Organization-Id": organizationId };
   const [selectedId, setSelectedId] = useState<string>();
-  const conversations = useGetChatConversationsQuery(organizationHeaders, {
-    refetchOnMountOrArgChange: true,
-  });
+  const history = useGetChatConversationHistoryInfiniteQuery(
+    organizationHeaders,
+    {
+      refetchOnMountOrArgChange: true,
+    },
+  );
 
-  const savedConversations = conversations.currentData ?? [];
+  const savedConversations =
+    history.currentData?.pages.flatMap((page) => page.conversations) ?? [];
+  const loadOlderFailed = history.isError && history.direction === "forward";
   const [createConversation, creation] = useCreateChatConversationMutation();
   const [askQuestion, question] = useAskChatConversationQuestionMutation();
   const isLoading = creation.isLoading || question.isLoading;
@@ -51,45 +53,22 @@ export function OrganizationChats({
 
   return (
     <div className={styles.layout}>
-      <Card className={styles.history}>
-        <Heading level="h2" title={t("chat.conversations")} />
-        <Button onClick={startConversation} disabled={isLoading}>
-          {creation.isLoading ? t("chat.creating") : t("chat.newConversation")}
-        </Button>
-        {creation.isError && (
-          <InlineMessage variant="error">{t("chat.createError")}</InlineMessage>
-        )}
-        {conversations.isLoading && (
-          <p role="status">{t("chat.loadingConversations")}</p>
-        )}
-        {conversations.isError && (
-          <RetryableError onRetry={() => void conversations.refetch()}>
-            {t("chat.listError")}
-          </RetryableError>
-        )}
-        {conversations.isSuccess && savedConversations.length === 0 && (
-          <p>{t("chat.emptyList")}</p>
-        )}
-        {savedConversations.length > 0 && (
-          <ul className={styles.conversations}>
-            {savedConversations.map((conversation) => (
-              <li key={conversation.id}>
-                <button
-                  type="button"
-                  className={styles.conversationLink}
-                  aria-pressed={conversation.id === selectedId}
-                  disabled={isLoading}
-                  onClick={() => setSelectedId(conversation.id)}
-                >
-                  {conversation.createdAt === conversation.updatedAt
-                    ? t("chat.untitledConversation")
-                    : conversation.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <ConversationHistory
+        conversations={savedConversations}
+        selectedId={selectedId}
+        isLoading={history.isLoading}
+        isCreating={creation.isLoading}
+        isBusy={isLoading}
+        isFetchingOlder={history.isFetchingNextPage}
+        hasOlder={history.hasNextPage}
+        listFailed={history.isError && !loadOlderFailed}
+        creationFailed={creation.isError}
+        loadOlderFailed={loadOlderFailed}
+        onCreate={startConversation}
+        onSelect={setSelectedId}
+        onLoadOlder={() => void history.fetchNextPage()}
+        onRetry={() => void history.refetch()}
+      />
       {selectedId ? (
         <Conversation
           key={selectedId}

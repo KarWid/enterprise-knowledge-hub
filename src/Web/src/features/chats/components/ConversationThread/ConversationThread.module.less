@@ -1,0 +1,43 @@
+@import "../../../../styles/variables.less";
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+
+  > :not(.messages) {
+    flex-shrink: 0;
+  }
+}
+
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-inline-end: 8px;
+
+  > p {
+    margin: 0;
+    color: @text-secondary;
+  }
+}
+
+.turns {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (max-width: 640px), (max-height: 650px) {
+  .thread {
+    padding: 14px;
+    gap: 10px;
+  }
+}

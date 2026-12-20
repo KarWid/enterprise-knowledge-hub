@@ -1,7 +1,9 @@
+using System.Globalization;
 using EnterpriseKnowledgeHub.Contracts.Chat;
 using EnterpriseKnowledgeHub.Modules.Chat.Application.Answering;
 using EnterpriseKnowledgeHub.Modules.Chat.Application.Conversations;
 using EnterpriseKnowledgeHub.Modules.Chat.Application.Conversations.GetConversation;
+using EnterpriseKnowledgeHub.Modules.Chat.Application.Conversations.ListConversations;
 using EnterpriseKnowledgeHub.Modules.Chat.Application.Usage;
 
 namespace EnterpriseKnowledgeHub.Api.Mappers;
@@ -13,6 +15,32 @@ internal static class ChatMapper
         summary.Title,
         summary.CreatedAt,
         summary.UpdatedAt);
+
+    internal static ConversationPageResponse MapConversationPage(ListConversationsResult result) => new(
+        result.Conversations.Select(MapConversationSummary).ToArray(),
+        result.NextCursor is { } cursor ? FormattableString.Invariant($"{cursor.UpdatedAt.UtcTicks}.{cursor.Id:N}") : null);
+
+    internal static bool TryParseConversationCursor(string? cursor, out ConversationCursor? parsedCursor)
+    {
+        parsedCursor = null;
+        if (cursor is null)
+        {
+            return true;
+        }
+
+        var parts = cursor.Split('.');
+        if (parts.Length != 2 ||
+            !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) ||
+            ticks > DateTimeOffset.MaxValue.UtcTicks ||
+            !Guid.TryParseExact(parts[1], "N", out var id))
+        {
+            return false;
+        }
+
+        parsedCursor = new ConversationCursor(new DateTimeOffset(ticks, TimeSpan.Zero), id);
+        
+        return true;
+    }
 
     internal static ConversationDetailResponse MapConversation(GetConversationResult detail) => new(
         detail.Summary.Id,

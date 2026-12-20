@@ -1,4 +1,14 @@
+@import "../../../styles/variables.less";
+
 .page {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 24px;
+  height: calc(100dvh - var(--app-main-top-offset, @topbar-height) - var(--app-main-padding-block, 40px) * 2);
+}
+
+@media (max-width: 930px), (max-height: 650px) {
+  .page {
+    gap: 12px;
+  }
 }
