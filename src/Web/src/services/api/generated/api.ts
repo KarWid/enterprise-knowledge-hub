@@ -413,6 +413,7 @@ export type MeOrganizationItem = {
   id?: string;
   name?: string | null;
   role?: OrganizationRole;
+  allowedPolicies?: string[] | null;
 };
 export type CurrentUserResponse = {
   id?: string;

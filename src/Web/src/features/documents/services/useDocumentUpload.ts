@@ -12,13 +12,14 @@ import {
 } from "../../../services/organization/organizationSlice";
 
 interface UseDocumentUploadOptions {
+  canUpload: boolean;
   onCompleted: () => void;
 }
 
 export type DocumentUploadNotice =
   "verifying" | "verified" | "rejected" | "failed" | "pending";
 
-export function useDocumentUpload({ onCompleted }: UseDocumentUploadOptions) {
+export function useDocumentUpload({ canUpload, onCompleted }: UseDocumentUploadOptions) {
   const organizationId = useAppSelector(selectCurrentOrganizationId);
   const dispatch = useAppDispatch();
   const switchingLock = useRef<string | null>(null);
@@ -39,6 +40,7 @@ export function useDocumentUpload({ onCompleted }: UseDocumentUploadOptions) {
     { documentId: documentId ?? "", "X-Organization-Id": organizationId ?? "" },
     {
       skip:
+        !canUpload ||
         !documentId ||
         !organizationId ||
         pollingExpired ||
@@ -116,6 +118,7 @@ export function useDocumentUpload({ onCompleted }: UseDocumentUploadOptions) {
 
   async function uploadSelectedFile() {
     if (
+      !canUpload ||
       !file ||
       !organizationId ||
       switchingLock.current ||

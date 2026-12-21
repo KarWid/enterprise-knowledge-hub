@@ -166,6 +166,7 @@ const en = {
   organization: {
     switchingLocked: "Wait for the document upload to finish before switching organizations.",
     selectLabel: "Select organization",
+    pageAccessDenied: "You don’t have access to this page in the selected organization.",
   },
   health: {
     unreachable: "API unreachable",

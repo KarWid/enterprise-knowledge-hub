@@ -7,6 +7,10 @@ import { Heading } from "../../../components/ui/Heading/Heading";
 import { InlineMessage } from "../../../components/ui/InlineMessage/InlineMessage";
 import { Modal } from "../../../components/ui/Modal/Modal";
 import { Section } from "../../../components/ui/Section/Section";
+import {
+  organizationPolicies,
+  useOrganizationPolicyAccess,
+} from "../../../services/organization/useOrganizationPolicyAccess";
 import { DocumentList } from "../components/DocumentList/DocumentList";
 import { DocumentUploadNotice } from "../components/DocumentUploadNotice/DocumentUploadNotice";
 import { useDocumentsPage } from "../services/useDocumentsPage";
@@ -14,7 +18,9 @@ import styles from "./DocumentsPage.module.less";
 
 export function DocumentsPage() {
   const { t } = useTranslation();
-  const { documents, isLoading, upload, error, retry, refreshDocuments, pollingExpired } = useDocumentsPage();
+  const { allows } = useOrganizationPolicyAccess();
+  const canUpload = allows(organizationPolicies.documentsUpload);
+  const { documents, isLoading, upload, error, retry, refreshDocuments, pollingExpired } = useDocumentsPage(canUpload);
 
   return (
     <Section>
@@ -25,38 +31,47 @@ export function DocumentsPage() {
         className={styles.header}
       />
 
-      <Card className={styles.uploadCard}>
-        <div className={styles.uploadRow}>
-          <Heading
-            level="h2"
-            title={t("documents.uploadTitle")}
-            subtitle={upload.description}
+      {canUpload && (
+        <>
+          <Card className={styles.uploadCard}>
+            <div className={styles.uploadRow}>
+              <Heading
+                level="h2"
+                title={t("documents.uploadTitle")}
+                subtitle={upload.description}
+              />
+              <div className={styles.uploadControls}>
+                <FilePicker
+                  id="document-upload-file"
+                  selectedFileName={upload.file?.name}
+                  placeholder={t("documents.chooseFile")}
+                  accept={upload.accept}
+                  onFileChange={upload.selectFile}
+                  disabled={!upload.canSelectFile}
+                />
+                <Button
+                  type="button"
+                  className={styles.uploadButton}
+                  onClick={upload.submit}
+                  disabled={!upload.canSubmit}
+                >
+                  {upload.isUploading ? t("documents.uploading") : t("documents.upload")}
+                </Button>
+              </div>
+            </div>
+            {upload.showValidationError && (
+              <InlineMessage variant="error">{t("documents.invalidFile")}</InlineMessage>
+            )}
+          </Card>
+          <DocumentUploadNotice notice={upload.notice} className={styles.uploadNotice} />
+          <Modal
+            open={upload.isUploading}
+            title={t("documents.uploadProgressTitle")}
+            isProgress
+            text={t("documents.uploadProgressMessage")}
           />
-          <div className={styles.uploadControls}>
-            <FilePicker
-              id="document-upload-file"
-              selectedFileName={upload.file?.name}
-              placeholder={t("documents.chooseFile")}
-              accept={upload.accept}
-              onFileChange={upload.selectFile}
-              disabled={!upload.canSelectFile}
-            />
-            <Button
-              type="button"
-              className={styles.uploadButton}
-              onClick={upload.submit}
-              disabled={!upload.canSubmit}
-            >
-              {upload.isUploading ? t("documents.uploading") : t("documents.upload")}
-            </Button>
-          </div>
-        </div>
-        {upload.showValidationError && (
-          <InlineMessage variant="error">{t("documents.invalidFile")}</InlineMessage>
-        )}
-      </Card>
-
-      <DocumentUploadNotice notice={upload.notice} className={styles.uploadNotice} />
+        </>
+      )}
 
       <Card>
         <Heading level="h2" title={t("documents.listTitle")} />
@@ -69,13 +84,6 @@ export function DocumentsPage() {
         error={error}
         fallbackMessage={t("documents.error")}
         onContinue={retry}
-      />
-
-      <Modal
-        open={upload.isUploading}
-        title={t("documents.uploadProgressTitle")}
-        isProgress
-        text={t("documents.uploadProgressMessage")}
       />
     </Section>
   );

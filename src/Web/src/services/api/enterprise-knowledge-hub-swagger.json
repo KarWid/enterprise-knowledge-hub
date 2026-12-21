@@ -3224,6 +3224,13 @@
           },
           "role": {
             "$ref": "#/components/schemas/OrganizationRole"
+          },
+          "allowedPolicies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false

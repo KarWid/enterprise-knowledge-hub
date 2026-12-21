@@ -14,14 +14,27 @@ public sealed class DocumentAccessAuthorizationHandler(IOrganizationAccessServic
         try
         {
             var scope = context.Resource as KnowledgeSearchAccessService.AuthorizationScope;
-            var membership = await organizationAccessService
-                .GetCurrentOrganizationMembershipAsync(scope?.CancellationToken ?? CancellationToken.None);
+            Guid organizationId;
+            string role;
+            
+            if (context.Resource is CurrentUserOrganizationPolicyResource currentUserOrganization)
+            {
+                organizationId = currentUserOrganization.Membership.Id;
+                role = currentUserOrganization.Membership.Role.ToString();
+            }
+            else
+            {
+                var membership = await organizationAccessService
+                    .GetCurrentOrganizationMembershipAsync(scope?.CancellationToken ?? CancellationToken.None);
+                organizationId = membership.OrganizationId;
+                role = membership.Role;
+            }
 
-            if (requirement.Allows(membership.Role))
+            if (requirement.Allows(role))
             {
                 if (scope is not null)
                 {
-                    scope.OrganizationId = membership.OrganizationId;
+                    scope.OrganizationId = organizationId;
                 }
 
                 context.Succeed(requirement);

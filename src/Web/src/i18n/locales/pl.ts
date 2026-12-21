@@ -166,6 +166,7 @@ const pl = {
   organization: {
     switchingLocked: "Poczekaj na zakończenie przesyłania dokumentu przed zmianą organizacji.",
     selectLabel: "Wybierz organizację",
+    pageAccessDenied: "Nie masz dostępu do tej strony w wybranej organizacji.",
   },
   health: {
     unreachable: "API niedostępne",
