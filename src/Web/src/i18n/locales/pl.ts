@@ -37,6 +37,23 @@ const pl = {
     accessDeniedMessage:
       "Twoje konto nie zostało zaproszone do żadnej organizacji. Skontaktuj się z administratorem swojej organizacji.",
   },
+  invitations: {
+    inviteTitle: "Zaproś użytkownika",
+    email: "Adres e-mail",
+    invite: "Utwórz zaproszenie",
+    resend: "Wyślij zaproszenie ponownie",
+    sent: "Wysłano zaproszenie e-mailem.",
+    simulated: "Link testowy. Skopiuj go i udostępnij zaproszonej osobie.",
+    deliveryFailed: "Zapisano zaproszenie, ale nie udało się wysłać wiadomości. Wybierz ponowną wysyłkę, aby spróbować jeszcze raz.",
+    requestFailed: "Nie udało się utworzyć zaproszenia. Jeśli zaproszenie na ten adres już istnieje, wybierz ponowną wysyłkę.",
+    joinTitle: "Zaproszenie do organizacji",
+    joinOrganization: "Zaproszono Cię do organizacji {{organization}}.",
+    signIn: "Zaloguj się lub utwórz konto przy użyciu adresu e-mail, na który wysłano zaproszenie.",
+    invalidLink: "Zaproszenie jest niedostępne dla zalogowanego konta. Sprawdź adres e-mail lub poproś właściciela o nowy link.",
+    openLink: "Otwórz link z zaproszenia, aby dołączyć do organizacji.",
+    openOrganization: "Otwórz organizację",
+    refreshFailed: "Dołączono do organizacji. Spróbuj otworzyć ją ponownie.",
+  },
   nav: {
     main: "Menu",
     chats: "Czaty",

@@ -4,4 +4,5 @@ namespace EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations.I
 
 public sealed record InviteUserToOrganizationCommand(
     Guid OrganizationId,
-    string Email) : IRequest<InviteUserToOrganizationResult>;
+    string Email,
+    bool ResendInvitation = false) : IRequest<InviteUserToOrganizationResult>;

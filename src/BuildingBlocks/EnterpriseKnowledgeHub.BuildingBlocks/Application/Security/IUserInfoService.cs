@@ -7,5 +7,7 @@ namespace EnterpriseKnowledgeHub.BuildingBlocks.Application.Security
     public interface IUserInfoService
     {
         Task<IUserInfo> GetUserInfoAsync(CancellationToken cancellationToken);
+
+        void ClearCurrentUserCache() { }
     }
 }

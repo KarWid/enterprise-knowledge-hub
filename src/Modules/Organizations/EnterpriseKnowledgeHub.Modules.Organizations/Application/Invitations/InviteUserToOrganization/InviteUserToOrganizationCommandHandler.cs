@@ -1,19 +1,18 @@
+using System.Data;
 using EnterpriseKnowledgeHub.BuildingBlocks.Application.Security;
-using EnterpriseKnowledgeHub.Modules.Organizations.Application.Events.OrganizationInvitationCreated;
 using EnterpriseKnowledgeHub.Modules.Organizations.Domain;
 using EnterpriseKnowledgeHub.Modules.Organizations.Domain.Enums;
 using EnterpriseKnowledgeHub.Modules.Organizations.Exceptions;
 using EnterpriseKnowledgeHub.Modules.Organizations.Persistence;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
 
 namespace EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations.InviteUserToOrganization;
 
 internal sealed class InviteUserToOrganizationCommandHandler(
-    OrganizationsDbContext _db,
-    IUserInfoService _userInfoService,
-    IPublisher _publisher)
+    OrganizationsDbContext db,
+    IOrganizationAccessService organizationAccess,
+    IInvitationEmailSender emailSender)
     : IRequestHandler<InviteUserToOrganizationCommand, InviteUserToOrganizationResult>
 {
     private static readonly TimeSpan InvitationLifetime = TimeSpan.FromDays(7);
@@ -21,57 +20,68 @@ internal sealed class InviteUserToOrganizationCommandHandler(
     public async ValueTask<InviteUserToOrganizationResult> Handle(
         InviteUserToOrganizationCommand request, CancellationToken cancellationToken)
     {
-        var userInfo = await _userInfoService.GetUserInfoAsync(cancellationToken);
-        var currentUserId = userInfo.UserId;
-
-        var isOwner = await _db.Memberships.AnyAsync(
-            x => x.UserId == currentUserId
-                && x.OrganizationId == request.OrganizationId
-                && x.Status == MembershipStatus.Active
-                && x.Role == OrganizationRole.OrganizationOwner,
-            cancellationToken);
-
-        if (!isOwner)
-            throw new OrganizationsDomainException("Only organization owners can invite users.");
+        var membership = await organizationAccess.GetCurrentOrganizationMembershipAsync(cancellationToken);
+        if (membership.OrganizationId != request.OrganizationId 
+            || membership.Role != nameof(OrganizationRole.OrganizationOwner))
+        {
+            throw new OrganizationAccessDeniedException("Only owners can invite users to the selected Organization.");
+        }
 
         var email = request.Email.Trim().ToLowerInvariant();
+        var (token, tokenHash) = InvitationToken.Generate();
 
-        var hasPendingInvitation = await _db.OrganizationInvitations.AnyAsync(
-            x => x.OrganizationId == request.OrganizationId
-                && x.Email == email
-                && x.Status == InvitationStatus.Pending,
-            cancellationToken);
+        var organizationName = await db.Organizations
+            .Where(item => item.Id == membership.OrganizationId)
+            .Select(item => item.Name)
+            .SingleAsync(cancellationToken);
 
-        if (hasPendingInvitation)
-            throw new OrganizationsDomainException("An invitation for this email is already pending.");
+        var invitation = await SaveInvitationAsync(request, membership.UserId, email, tokenHash, cancellationToken);
 
-        var tokenHash = GenerateTokenHash();
-        var expiresAt = DateTime.UtcNow.Add(InvitationLifetime);
+        var path = $"/?invitation={invitation.Id:D}#invitationToken={token}";
+        var deliveryStatus = await emailSender.SendAsync(
+            new InvitationEmail(invitation.Id, organizationName, email, path, invitation.ExpiresAt), cancellationToken);
 
-        var invitation = OrganizationInvitation.Create(
-            request.OrganizationId,
-            email,
-            tokenHash,
-            currentUserId,
-            expiresAt);
-
-        _db.OrganizationInvitations.Add(invitation);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        await _publisher.Publish(new OrganizationInvitationCreatedEvent(
-                invitation.Id,
-                invitation.Email,
-                "TODO Organization Name",
-                "TODO Inviter Name",
-                "TODO Url"), cancellationToken);
-
-        return new InviteUserToOrganizationResult(invitation.Id, invitation.OrganizationId, invitation.Email, invitation.ExpiresAt);
+        return InviteUserToOrganizationMapper.MapToResult(invitation, deliveryStatus, path);
     }
 
-    private static string GenerateTokenHash()
+    private async Task<OrganizationInvitation> SaveInvitationAsync(
+        InviteUserToOrganizationCommand request,
+        Guid ownerId,
+        string email,
+        string tokenHash,
+        CancellationToken cancellationToken)
     {
-        var tokenBytes = RandomNumberGenerator.GetBytes(32);
-        var hashBytes = SHA256.HashData(tokenBytes);
-        return Convert.ToHexString(hashBytes);
+        // Keep the lookup and write in one transaction.
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var expiresAt = now.Add(InvitationLifetime);
+
+        var invitation = await db.OrganizationInvitations
+            .Where(item => item.OrganizationId == request.OrganizationId 
+                    && item.Email == email
+                    && item.Status == InvitationStatus.Pending && item.ExpiresAt > now)
+            .OrderByDescending(item => item.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (invitation is null)
+        {
+            invitation = OrganizationInvitation.Create(request.OrganizationId, email, tokenHash, ownerId, expiresAt);
+            db.OrganizationInvitations.Add(invitation);
+        }
+        else if (request.ResendInvitation)
+        {
+            invitation.RefreshToken(tokenHash, expiresAt);
+        }
+        else
+        {
+            throw new OrganizationsDomainException("An invitation for this email is already pending.");
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return invitation;
     }
 }

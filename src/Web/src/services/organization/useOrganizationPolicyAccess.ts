@@ -7,6 +7,7 @@ export const organizationPolicies = {
   documentsRead: "Documents.Read",
   documentsUpload: "Documents.Upload",
   organizationChatUsage: "Chat.OrganizationUsage",
+  invite: "Organizations.Invite",
 } as const;
 
 export type OrganizationPolicy =

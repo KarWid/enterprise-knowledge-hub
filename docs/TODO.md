@@ -22,7 +22,7 @@
   inputs to the existing authorization policies.
 
 - [ ] Configure production invitation email delivery. Add a real
-  `IInvitationEmailProvider`, configure the public web origin and the sender,
+  `IEmailProvider`, set `InvitationEmail:WebOrigin` to the public web origin, configure the sender,
   and verify delivery to external recipients. Development uses
   `InvitationEmail:SimulationEnabled` and shows an owner-only test link.
   To verify both join flows, open the test link in a separate browser session
