@@ -101,4 +101,15 @@ public sealed class OrganizationInvitation
     public bool IsExpired()
         => Status == InvitationStatus.Pending &&
            ExpiresAt <= DateTime.UtcNow;
+
+    internal void RefreshToken(string tokenHash, DateTime expiresAt)
+    {
+        if (Status != InvitationStatus.Pending)
+        {
+            throw new InvalidOperationException("Only pending invitations can be reissued.");
+        }
+
+        TokenHash = tokenHash;
+        ExpiresAt = expiresAt;
+    }
 }

@@ -16,7 +16,12 @@ internal sealed class GetPendingOrganizationInvitationsForEmailQueryHandler(Orga
 
         var invitations = await _db.OrganizationInvitations
             .Where(i => i.Email == email && i.Status == InvitationStatus.Pending && i.ExpiresAt > now)
-            .Select(i => new PendingOrganizationInvitationItem(i.Id, i.OrganizationId, string.Empty, i.ExpiresAt))
+            .Join(
+                _db.Organizations, 
+                invitation => invitation.OrganizationId, 
+                organization => organization.Id,
+                (invitation, organization) => new PendingOrganizationInvitationItem(
+                    invitation.Id, invitation.OrganizationId, organization.Name, invitation.ExpiresAt))
             .ToListAsync(cancellationToken);
 
         return new GetPendingOrganizationInvitationsForEmailResult(invitations);

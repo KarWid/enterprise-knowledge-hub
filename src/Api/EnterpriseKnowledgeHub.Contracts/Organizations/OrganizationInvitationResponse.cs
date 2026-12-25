@@ -4,4 +4,6 @@ public sealed record OrganizationInvitationResponse(
     Guid Id,
     Guid OrganizationId,
     string Email,
-    DateTime ExpiresAt);
+    DateTime ExpiresAt,
+    string DeliveryStatus,
+    string? PreviewPath);

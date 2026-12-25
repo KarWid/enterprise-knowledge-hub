@@ -12,10 +12,22 @@
   use Azure Cost Management for billed costs.
   [Document embedding token statistics](DocumentEmbeddings.md#token-statistics)
 
-- [ ] Hide navigation items, views, and actions when the user's role does not
-  grant access in the selected Organization. Use the role from the current
-  Organization membership where access is Organization-scoped. The backend
-  remains responsible for authorization.
+- [x] Use policy results from `/api/me` to control navigation, direct route
+  access, and actions for the selected Organization. API endpoints enforce
+  their own policies on each request.
+
+- [ ] Optional extension for configurable permissions. If Organizations need
+  custom role permissions or individual grants, persist them against roles or
+  memberships, migrate existing role access, and use the stored grants as
+  inputs to the existing authorization policies.
+
+- [ ] Configure production invitation email delivery. Add a real
+  `IEmailProvider`, set `InvitationEmail:WebOrigin` to the public web origin, configure the sender,
+  and verify delivery to external recipients. Development uses
+  `InvitationEmail:SimulationEnabled` and shows an owner-only test link.
+  To verify both join flows, open the test link in a separate browser session
+  and sign in as the intended recipient. Resend earlier pending invitations
+  to issue a link with a current token.
 
 - [ ] Add a reusable loading indicator for `ChatsPage` while the selected
   Organization is being resolved. Use a dedicated loading state so the page

@@ -166,6 +166,9 @@ const injectedRtkApi = api.injectEndpoints({
         url: `/api/organizations/${queryArg.organizationId}/invitations`,
         method: "POST",
         body: queryArg.inviteUserRequest,
+        headers: {
+          "X-Organization-Id": queryArg["X-Organization-Id"],
+        },
       }),
     }),
     acceptOrganizationInvitation: build.mutation<
@@ -175,6 +178,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/api/organizations/invitations/${queryArg.invitationId}/accept`,
         method: "POST",
+        body: queryArg.acceptOrganizationInvitationRequest,
       }),
     }),
   }),
@@ -270,14 +274,19 @@ export type CreateOrganizationApiResponse = unknown;
 export type CreateOrganizationApiArg = {
   createOrganizationRequest: CreateOrganizationRequest;
 };
-export type InviteUserToOrganizationApiResponse = unknown;
+export type InviteUserToOrganizationApiResponse =
+  /** status 200 OK */ OrganizationInvitationResponse;
 export type InviteUserToOrganizationApiArg = {
   organizationId: string;
+  /** Organization selected for this request. Access is validated by the API. */
+  "X-Organization-Id": string;
   inviteUserRequest: InviteUserRequest;
 };
-export type AcceptOrganizationInvitationApiResponse = unknown;
+export type AcceptOrganizationInvitationApiResponse =
+  /** status 200 OK */ OrganizationResponse;
 export type AcceptOrganizationInvitationApiArg = {
   invitationId: string;
+  acceptOrganizationInvitationRequest: AcceptOrganizationInvitationRequest;
 };
 export type ConversationSummaryResponse = {
   id: string;
@@ -413,6 +422,7 @@ export type MeOrganizationItem = {
   id?: string;
   name?: string | null;
   role?: OrganizationRole;
+  allowedPolicies?: string[] | null;
 };
 export type CurrentUserResponse = {
   id?: string;
@@ -425,8 +435,25 @@ export type CurrentUserResponse = {
 export type CreateOrganizationRequest = {
   name?: string | null;
 };
+export type OrganizationInvitationResponse = {
+  id?: string;
+  organizationId?: string;
+  email?: string | null;
+  expiresAt?: string;
+  deliveryStatus?: string | null;
+  previewPath?: string | null;
+};
 export type InviteUserRequest = {
   email?: string | null;
+  resendInvitation?: boolean;
+};
+export type OrganizationResponse = {
+  id?: string;
+  name?: string | null;
+  role?: string | null;
+};
+export type AcceptOrganizationInvitationRequest = {
+  token?: string | null;
 };
 export const {
   useCreateChatConversationMutation,

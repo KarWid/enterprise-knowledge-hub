@@ -12,7 +12,7 @@ import { DOCUMENT_POLL_DURATION_MS, DOCUMENT_POLL_INTERVAL_MS } from "./document
 import { useAppSelector } from "../../../services/hooks";
 import { selectCurrentOrganizationId } from "../../../services/organization/organizationSlice";
 
-export function useDocumentsPage() {
+export function useDocumentsPage(canUpload: boolean) {
   const { t } = useTranslation();
   const organizationId = useAppSelector(selectCurrentOrganizationId);
   const [pollingExpired, setPollingExpired] = useState(false);
@@ -28,7 +28,7 @@ export function useDocumentsPage() {
   const capabilitiesQuery = useGetDocumentUploadCapabilitiesQuery(
     organizationHeaders,
     {
-      skip: !organizationId,
+      skip: !organizationId || !canUpload,
       refetchOnMountOrArgChange: true,
     },
   );
@@ -46,13 +46,13 @@ export function useDocumentsPage() {
       setPollingCycle((cycle) => cycle + 1);
     }
   }, [refetchDocuments, organizationId]);
-  const upload = useDocumentUpload({ onCompleted: refreshDocuments });
+  const upload = useDocumentUpload({ canUpload, onCompleted: refreshDocuments });
 
   const capabilities = capabilitiesQuery.currentData;
   const formats = capabilities?.formats ?? [];
   const hasEnabledFormats = formats.length > 0;
   const canSelectFile =
-    capabilitiesQuery.error === undefined && hasEnabledFormats;
+    canUpload && capabilitiesQuery.error === undefined && hasEnabledFormats;
   const hasSelectedFile = upload.file !== null;
   const selectedFileIsValid =
     upload.file !== null &&
@@ -67,12 +67,12 @@ export function useDocumentsPage() {
   }
 
   function retry() {
-    if (capabilitiesQuery.error !== undefined) {
+    if (canUpload && capabilitiesQuery.error !== undefined) {
       void capabilitiesQuery.refetch();
       return;
     }
 
-    if (upload.error !== undefined && hasSelectedFile) {
+    if (canUpload && upload.error !== undefined && hasSelectedFile) {
       submitUpload();
       return;
     }
@@ -85,7 +85,7 @@ export function useDocumentsPage() {
     refreshDocuments,
     pollingExpired,
     isLoading: documentsQuery.isLoading,
-    error: capabilitiesQuery.error ?? upload.error ?? documentsQuery.error,
+    error: (canUpload ? capabilitiesQuery.error ?? upload.error : undefined) ?? documentsQuery.error,
     retry,
     upload: {
       file: upload.file,

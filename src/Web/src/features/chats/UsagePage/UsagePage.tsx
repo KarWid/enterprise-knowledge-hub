@@ -2,8 +2,10 @@ import { useTranslation } from "react-i18next";
 import { Heading } from "../../../components/ui/Heading/Heading";
 import { Section } from "../../../components/ui/Section/Section";
 import { useGetMeQuery } from "../../../services/api/generated/api";
-import { useAppSelector } from "../../../services/hooks";
-import { selectCurrentOrganizationId } from "../../../services/organization/organizationSlice";
+import {
+  organizationPolicies,
+  useOrganizationPolicyAccess,
+} from "../../../services/organization/useOrganizationPolicyAccess";
 import { UsageReport } from "../components/UsageReport/UsageReport";
 import {
   useGetChatUsageQuery,
@@ -13,15 +15,9 @@ import styles from "./UsagePage.module.less";
 
 export function UsagePage() {
   const { t } = useTranslation();
-  const organizationId = useAppSelector(selectCurrentOrganizationId);
+  const { organizationId, allows } = useOrganizationPolicyAccess();
   const { data: user } = useGetMeQuery();
-  const organization = user?.organizations?.find(
-    (item) => item.id === organizationId,
-  );
-
-  const canViewOrganizationUsage =
-    organization?.role === "OrganizationOwner" ||
-    organization?.role === "OrganizationAdmin";
+  const canViewOrganizationUsage = allows(organizationPolicies.organizationChatUsage);
 
   const organizationHeaders = { "X-Organization-Id": organizationId ?? "" };
   const personal = useGetChatUsageQuery(organizationHeaders, {

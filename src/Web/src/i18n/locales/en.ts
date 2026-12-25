@@ -37,6 +37,23 @@ const en = {
     accessDeniedMessage:
       "Your account hasn't been invited to an organization. Please contact your organization administrator.",
   },
+  invitations: {
+    inviteTitle: "Invite member",
+    email: "Email address",
+    invite: "Create invitation",
+    resend: "Resend invitation",
+    sent: "Invitation email sent.",
+    simulated: "Test link. Copy and share it with the invited user.",
+    deliveryFailed: "The invitation was saved, but email delivery failed. Use Resend invitation to try again.",
+    requestFailed: "Could not create the invitation. If one already exists for this address, use Resend invitation.",
+    joinTitle: "Organization invitation",
+    joinOrganization: "You’ve been invited to join {{organization}}.",
+    signIn: "Sign in or create an account with the email address that received the invitation.",
+    invalidLink: "This invitation is unavailable for the signed-in account. Check the email address or ask the owner for a new link.",
+    openLink: "Open the invitation link to join the organization.",
+    openOrganization: "Open organization",
+    refreshFailed: "You joined the organization. Try opening it again.",
+  },
   nav: {
     main: "Menu",
     chats: "Chats",
@@ -166,6 +183,7 @@ const en = {
   organization: {
     switchingLocked: "Wait for the document upload to finish before switching organizations.",
     selectLabel: "Select organization",
+    pageAccessDenied: "You don’t have access to this page in the selected organization.",
   },
   health: {
     unreachable: "API unreachable",

@@ -20,11 +20,13 @@ namespace EnterpriseKnowledgeHub.Modules.Organizations.Persistence.Configuration
 
             builder.Property(x => x.TokenHash)
                 .HasMaxLength(128)
+                .IsConcurrencyToken()
                 .IsRequired();
 
             builder.Property(x => x.Status)
                 .HasConversion<string>()
                 .HasMaxLength(32)
+                .IsConcurrencyToken()
                 .IsRequired();
 
             builder.Property(x => x.CreatedAt)

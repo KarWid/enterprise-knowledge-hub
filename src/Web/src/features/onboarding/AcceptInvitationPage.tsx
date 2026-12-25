@@ -1,85 +1,119 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LogoutButton } from "../../components/LogoutButton";
 import {
-  useAcceptOrganizationInvitationMutation,
-  useGetMeQuery,
-} from "../../services/api/generated/api";
-import { ErrorModal } from "../../components/ErrorModal/ErrorModal";
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
+import { LogoutButton } from "../../components/LogoutButton";
+import { Button } from "../../components/ui/Button/Button";
+import { InlineMessage } from "../../components/ui/InlineMessage/InlineMessage";
+import { useGetMeQuery } from "../../services/api/generated/api";
+import { useAppDispatch } from "../../services/hooks";
+import { setCurrentOrganizationId } from "../../services/organization/organizationSlice";
+import { useAcceptOrganizationInvitationMutation } from "../organizations/invitationApi";
+import { forgetInvitationToken, getInvitationToken } from "./invitationLink";
 import styles from "./AcceptInvitationPage.module.less";
 
 export function AcceptInvitationPage() {
   const { t } = useTranslation();
+  const [search] = useSearchParams();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const { data, refetch: refetchMe } = useGetMeQuery();
-  const [acceptInvitation, { isLoading, error }] =
+  const [acceptInvitation, { isLoading, isError }] =
     useAcceptOrganizationInvitationMutation();
-  const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const [invitationToRetry, setInvitationToRetry] = useState<string | null>(null);
 
-  const invitations = data?.pendingInvitations ?? [];
+  const [joinedOrganizationId, setJoinedOrganizationId] = useState<string>();
+  const [openingOrganization, setOpeningOrganization] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
 
-  async function handleAccept(invitationId: string) {
-    setAcceptingId(invitationId);
-    setInvitationToRetry(invitationId);
+  const invitationId = search.get("invitation");
+  const token = getInvitationToken(invitationId, hash);
+  const invitation = data?.pendingInvitations?.find(
+    (item) => item.id === invitationId,
+  );
 
-    const result = await acceptInvitation({ invitationId });
+  async function openOrganization(organizationId: string) {
+    setOpeningOrganization(true);
+    setRefreshFailed(false);
 
-    setAcceptingId(null);
+    const refreshed = await refetchMe();
+    setOpeningOrganization(false);
 
-    if ("error" in result) {
+    if (
+      !refreshed.data?.organizations?.some((item) => item.id === organizationId)
+    ) {
+      setRefreshFailed(true);
       return;
     }
 
-    void refetchMe();
+    dispatch(setCurrentOrganizationId(organizationId));
+    navigate("/chats", { replace: true });
   }
 
-  function retryAcceptInvitation() {
-    if (invitationToRetry === null) {
+  async function handleContinue() {
+    if (joinedOrganizationId) {
+      await openOrganization(joinedOrganizationId);
       return;
     }
 
-    void handleAccept(invitationToRetry);
+    if (!invitationId || !invitation || !token || isLoading) return;
+
+    const result = await acceptInvitation({
+      invitationId,
+      acceptOrganizationInvitationRequest: { token },
+    });
+
+    if (!result.data?.id) return;
+
+    forgetInvitationToken(invitationId);
+    setJoinedOrganizationId(result.data.id);
+
+    await openOrganization(result.data.id);
   }
+
+  const canContinue = Boolean(joinedOrganizationId || (invitation && token));
+  const isBusy = joinedOrganizationId ? openingOrganization : isLoading;
+  const actionLabel = joinedOrganizationId
+    ? "invitations.openOrganization"
+    : "onboarding.acceptInvitationButton";
+  const linkMessage =
+    invitationId && !invitation
+      ? "invitations.invalidLink"
+      : "invitations.openLink";
+  const errorMessage = refreshFailed
+    ? "invitations.refreshFailed"
+    : isError && "invitations.invalidLink";
 
   return (
     <div className={styles.page}>
       <LogoutButton className={styles.logout} />
       <div className={styles.card}>
-        <span className={styles.icon} aria-hidden="true">
-          ✉️
-        </span>
-        <h1 className={styles.heading}>
-          {t("onboarding.acceptInvitationHeading")}
-        </h1>
-        <p className={styles.message}>
-          {t("onboarding.acceptInvitationSubtitle")}
-        </p>
-
-        <ul className={styles.list}>
-          {invitations.map((invitation) => (
-            <li key={invitation.id} className={styles.listItem}>
-              <span className={styles.organizationName}>
-                {invitation.organizationName}
-              </span>
-              <button
-                type="button"
-                className={styles.button}
-                disabled={isLoading}
-                onClick={() => invitation.id && handleAccept(invitation.id)}
-              >
-                {acceptingId === invitation.id
-                  ? t("app.pleaseWait")
-                  : t("onboarding.acceptInvitationButton")}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <h1 className={styles.heading}>{t("invitations.joinTitle")}</h1>
+        {invitation && !joinedOrganizationId && (
+          <p className={styles.message}>
+            {t("invitations.joinOrganization", {
+              organization: invitation.organizationName,
+            })}
+          </p>
+        )}
+        {canContinue ? (
+          <Button disabled={isBusy} onClick={() => void handleContinue()}>
+            {t(isBusy ? "app.pleaseWait" : actionLabel)}
+          </Button>
+        ) : (
+          <InlineMessage>{t(linkMessage)}</InlineMessage>
+        )}
+        {errorMessage && (
+          <InlineMessage variant="error">{t(errorMessage)}</InlineMessage>
+        )}
+        {(data?.organizations?.length ?? 0) > 0 && (
+          <Link to="/chats">{t("nav.chats")}</Link>
+        )}
       </div>
-      <ErrorModal
-        error={error}
-        fallbackMessage={t("onboarding.acceptInvitationError")}
-        onContinue={retryAcceptInvitation}
-      />
     </div>
   );
 }

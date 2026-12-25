@@ -11,7 +11,8 @@ namespace EnterpriseKnowledgeHub.Api.Mappers
     internal static class CurrentUserMapper
     {
         internal static CurrentUserResponse MapToCurrentUserResponse(
-            GetCurrentUserOverviewQueryResult currentUserResult)
+            GetCurrentUserOverviewQueryResult currentUserResult,
+            IReadOnlyList<MeOrganizationItem> organizations)
         {
             return new CurrentUserResponse(
                 currentUserResult.Id,
@@ -19,7 +20,7 @@ namespace EnterpriseKnowledgeHub.Api.Mappers
                 currentUserResult.Name,
                 MapToUserOnboardingStatus(currentUserResult.OnboardingState),
                 [.. currentUserResult.PendingInvitations.Select(MapToMePendingInvitationItem)],
-                [.. currentUserResult.Organizations.Select(MapToMeOrganizationItem)]);
+                organizations);
         }
 
         internal static UserOnboardingStatus MapToUserOnboardingStatus(
@@ -44,8 +45,10 @@ namespace EnterpriseKnowledgeHub.Api.Mappers
         private static MePendingInvitationItem MapToMePendingInvitationItem(this PendingInvitationOverviewItem item) =>
             new MePendingInvitationItem(item.Id, item.OrganizationId, item.OrganizationName, item.ExpiresAt);
 
-        private static MeOrganizationItem MapToMeOrganizationItem(this OrganizationOverviewItem item) =>
-            new MeOrganizationItem(item.Id, item.Name, MapToOrganizationRoleContracts(item.Role));
+        internal static MeOrganizationItem MapToMeOrganizationItem(
+            OrganizationOverviewItem item,
+            IReadOnlyList<string> allowedPolicies) =>
+            new(item.Id, item.Name, MapToOrganizationRoleContracts(item.Role), allowedPolicies);
 
         private static OrganizationRoleContracts MapToOrganizationRoleContracts(this OrganizationRoleDomain organizationRole) =>
             organizationRole switch

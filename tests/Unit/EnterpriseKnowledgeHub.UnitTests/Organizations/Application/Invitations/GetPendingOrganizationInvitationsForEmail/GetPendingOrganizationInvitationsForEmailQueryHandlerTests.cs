@@ -20,7 +20,9 @@ public class GetPendingOrganizationInvitationsForEmailQueryHandlerTests
     public async Task Handle_ReturnsOnlyPendingNonExpiredInvitationsMatchingEmailCaseInsensitively()
     {
         using var db = CreateDbContext();
-        var organizationId = Guid.NewGuid();
+        var organization = Organization.Create("Acme");
+        var organizationId = organization.Id;
+        db.Organizations.Add(organization);
 
         var pendingInvitation = OrganizationInvitation.Create(
             organizationId, "user@example.com", "token-1", Guid.NewGuid(), DateTime.UtcNow.AddDays(7));
@@ -42,6 +44,7 @@ public class GetPendingOrganizationInvitationsForEmailQueryHandlerTests
         var invitation = Assert.Single(result.Invitations);
         Assert.Equal(pendingInvitation.Id, invitation.Id);
         Assert.Equal(organizationId, invitation.OrganizationId);
+        Assert.Equal(organization.Name, invitation.OrganizationName);
     }
 
     [Fact]
