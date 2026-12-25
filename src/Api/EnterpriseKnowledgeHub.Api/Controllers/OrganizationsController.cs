@@ -1,3 +1,5 @@
+using EnterpriseKnowledgeHub.Api.Authorization;
+using EnterpriseKnowledgeHub.Api.Mappers;
 using EnterpriseKnowledgeHub.Contracts.Organizations;
 using EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations.AcceptOrganizationInvitation;
 using EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations.InviteUserToOrganization;
@@ -41,29 +43,31 @@ public class OrganizationsController(IMediator _mediator) : ApiControllerBase()
     }
 
     [HttpPost("{organizationId:guid}/invitations")]
+    [Authorize(Policy = Policies.Organizations.Invite)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [SwaggerOperation(OperationId = "InviteUserToOrganization")]
+    [ProducesResponseType(typeof(OrganizationInvitationResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Invite(
         Guid organizationId,
         [FromBody] InviteUserRequest request,
         CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(
-            new InviteUserToOrganizationCommand(organizationId, request.Email),
+            new InviteUserToOrganizationCommand(organizationId, request.Email, request.ResendInvitation),
             cancellationToken);
 
-        var response = new OrganizationInvitationResponse(
-            result.Id, result.OrganizationId, result.Email, result.ExpiresAt);
-
-        return Ok(response);
+        return Ok(OrganizationMapper.MapToOrganizationInvitationResponse(result));
     }
 
     [HttpPost("invitations/{invitationId:guid}/accept")]
     [SwaggerOperation(OperationId = "AcceptOrganizationInvitation")]
+    [ProducesResponseType(typeof(OrganizationResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> AcceptInvitation(
         Guid invitationId,
+        [FromBody] AcceptOrganizationInvitationRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new AcceptOrganizationInvitationCommand(invitationId), cancellationToken);
+        var result = await _mediator.Send(new AcceptOrganizationInvitationCommand(invitationId, request.Token), cancellationToken);
 
         var response = new OrganizationResponse(result.OrganizationId, result.OrganizationName, result.Role);
 

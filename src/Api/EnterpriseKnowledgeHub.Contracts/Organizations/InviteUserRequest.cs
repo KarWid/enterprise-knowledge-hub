@@ -5,4 +5,6 @@ namespace EnterpriseKnowledgeHub.Contracts.Organizations;
 public sealed record InviteUserRequest(
     [Required(ErrorMessage = "Email is required.")] 
     [EmailAddress(ErrorMessage = "Invalid email address.")]
-    string Email);
+    [StringLength(256)] 
+    string Email,
+    bool ResendInvitation = false);

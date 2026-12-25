@@ -13,7 +13,8 @@ public sealed class OrganizationHeaderOperationFilter : IOperationFilter
     {
         var requiresOrganizationContext = context.ApiDescription.ActionDescriptor.EndpointMetadata
             .OfType<IAuthorizeData>()
-            .Any(authorize => authorize.Policy is Policies.Documents.Read or Policies.Documents.Upload or Policies.Knowledge.Search);
+            .Any(authorize => authorize.Policy is Policies.Documents.Read or Policies.Documents.Upload
+                or Policies.Knowledge.Search or Policies.Organizations.Invite);
 
         if (!requiresOrganizationContext)
         {

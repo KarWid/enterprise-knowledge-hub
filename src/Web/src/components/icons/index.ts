@@ -5,3 +5,7 @@ export { InfoIcon } from "./InfoIcon";
 export { LanguageIcon } from "./LanguageIcon";
 export { MoreVerticalIcon } from "./MoreVerticalIcon";
 export { WarningIcon } from "./WarningIcon";
+export { ChartIcon } from "./ChartIcon";
+export { ChatIcon } from "./ChatIcon";
+export { DocumentIcon } from "./DocumentIcon";
+export { EnvelopeIcon } from "./EnvelopeIcon";

@@ -9,14 +9,18 @@ using EnterpriseKnowledgeHub.Infrastructure.Chat;
 using EnterpriseKnowledgeHub.Infrastructure.Chunking;
 using EnterpriseKnowledgeHub.Infrastructure.DocumentUploads;
 using EnterpriseKnowledgeHub.Infrastructure.DocumentUploads.Validation;
+using EnterpriseKnowledgeHub.Infrastructure.Email;
 using EnterpriseKnowledgeHub.Infrastructure.Embeddings;
+using EnterpriseKnowledgeHub.Infrastructure.Invitations;
 using EnterpriseKnowledgeHub.Infrastructure.TextExtraction;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Chunking;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.Embeddings;
 using EnterpriseKnowledgeHub.Modules.Knowledge.Application.Documents.TextExtraction;
+using EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenAI.Embeddings;
 
@@ -29,6 +33,10 @@ public static class EnterpriseKnowledgeHubInfrastructureModule
         IConfiguration configuration)
     {
         services.AddSingleton<TokenCredential, DefaultAzureCredential>();
+        services.AddSingleton<IEmailProvider>(serviceProvider => new SimulatedEmailProvider(
+            configuration.GetValue<bool>("InvitationEmail:SimulationEnabled"),
+            serviceProvider.GetRequiredService<ILogger<SimulatedEmailProvider>>()));
+        services.AddSingleton<IInvitationEmailSender, InvitationEmailSender>();
         AddBlobStorage(services, configuration);
 
         services.AddSingleton<IDocumentContentValidator, PdfDocumentContentValidator>();

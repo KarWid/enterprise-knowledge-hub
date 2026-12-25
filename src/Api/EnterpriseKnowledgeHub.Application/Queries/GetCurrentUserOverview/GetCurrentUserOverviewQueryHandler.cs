@@ -1,4 +1,5 @@
 ﻿using EnterpriseKnowledgeHub.Application.Commands.ResolveCurrentUser;
+using EnterpriseKnowledgeHub.BuildingBlocks.Application.Security;
 using EnterpriseKnowledgeHub.Modules.Identity.Enums;
 using EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations.GetPendingOrganizationInvitationsForEmail;
 using EnterpriseKnowledgeHub.Modules.Organizations.Application.Organizations.GetUserOrganizations;
@@ -6,7 +7,10 @@ using Mediator;
 
 namespace EnterpriseKnowledgeHub.Application.Queries.GetCurrentUserOverview
 {
-    internal sealed class GetCurrentUserOverviewQueryHandler(IMediator _mediator) : IRequestHandler<GetCurrentUserOverviewQuery, GetCurrentUserOverviewQueryResult>
+    internal sealed class GetCurrentUserOverviewQueryHandler(
+        IMediator _mediator, 
+        ICurrentUser _currentUser)
+        : IRequestHandler<GetCurrentUserOverviewQuery, GetCurrentUserOverviewQueryResult>
     {
         public async ValueTask<GetCurrentUserOverviewQueryResult> Handle(GetCurrentUserOverviewQuery request, CancellationToken cancellationToken)
         {
@@ -32,12 +36,11 @@ namespace EnterpriseKnowledgeHub.Application.Queries.GetCurrentUserOverview
 
             var hasOrganizations = userOrganizations.Any();
 
-            var pendingInvitations = hasOrganizations
-                ? []
-                : (await _mediator.Send(new GetPendingOrganizationInvitationsForEmailQuery(currentUserResult.Email), cancellationToken))
-                    .Invitations
-                    .Select(i => new PendingInvitationOverviewItem(i.Id, i.OrganizationId, i.OrganizationName, i.ExpiresAt))
-                    .ToList();
+            var pendingInvitations = (await _mediator.Send(
+                new GetPendingOrganizationInvitationsForEmailQuery(_currentUser.Email ?? string.Empty), cancellationToken))
+                .Invitations
+                .Select(i => new PendingInvitationOverviewItem(i.Id, i.OrganizationId, i.OrganizationName, i.ExpiresAt))
+                .ToList();
 
             var userOnboardingState = hasOrganizations
                 ? UserOnboardingState.Complete

@@ -4,9 +4,8 @@ using Microsoft.Extensions.Caching.Memory;
 namespace EnterpriseKnowledgeHub.Modules.Organizations.Application.Authorization.AuthorizationAccess
 {
     /// <summary>
-    /// Caches resolved <see cref="IOrganizationMembership"/> per user/organization pair. No
-    /// expiration: entries live for the process lifetime until explicitly cleared via
-    /// <see cref="ClearCache"/> (e.g. after a membership or role change).
+    /// Caches resolved <see cref="IOrganizationMembership"/> per user/organization pair.
+    /// Explicit invalidation updates the local instance and expiration bounds other instances.
     /// </summary>
     public sealed class CachedOrganizationAccessService(
         IOrganizationAccessService _inner,
@@ -33,7 +32,7 @@ namespace EnterpriseKnowledgeHub.Modules.Organizations.Application.Authorization
             }
 
             var membership = await _inner.GetCurrentOrganizationMembershipAsync(cancellationToken);
-            _cache.Set(cacheKey, membership);
+            _cache.Set(cacheKey, membership, TimeSpan.FromMinutes(1));
 
             return membership;
         }

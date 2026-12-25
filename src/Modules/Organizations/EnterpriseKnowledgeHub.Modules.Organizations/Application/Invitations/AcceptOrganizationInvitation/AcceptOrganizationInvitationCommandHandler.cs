@@ -10,7 +10,8 @@ namespace EnterpriseKnowledgeHub.Modules.Organizations.Application.Invitations.A
 internal sealed class AcceptOrganizationInvitationCommandHandler(
     OrganizationsDbContext _db,
     IUserInfoService _userInfoService,
-    ICurrentUser _currentUser)
+    ICurrentUser _currentUser,
+    IOrganizationAccessService _organizationAccess)
     : IRequestHandler<AcceptOrganizationInvitationCommand, AcceptOrganizationInvitationResult>
 {
     private const OrganizationRole InvitedRole = OrganizationRole.Employee;
@@ -24,23 +25,35 @@ internal sealed class AcceptOrganizationInvitationCommandHandler(
             .FirstOrDefaultAsync(x => x.Id == request.InvitationId, cancellationToken);
 
         // Deliberately generic: don't reveal whether an invitation exists for another email.
-        if (invitation is null || invitation.Email != email || invitation.Status != InvitationStatus.Pending || invitation.IsExpired())
-            throw new OrganizationsDomainException("Invitation not found or no longer valid.");
-
-        var organization = await _db.Organizations
-            .Include(o => o.Memberships)
-            .FirstOrDefaultAsync(o => o.Id == invitation.OrganizationId, cancellationToken);
-
-        if (organization is null)
+        if (invitation is null || invitation.Email != email || invitation.Status != InvitationStatus.Pending
+            || invitation.IsExpired() || !InvitationToken.Matches(invitation.TokenHash, request.Token))
             throw new OrganizationsDomainException("Invitation not found or no longer valid.");
 
         var userInfo = await _userInfoService.GetUserInfoAsync(cancellationToken);
+        var organization = await _db.Organizations
+            .Include(o => o.Memberships.Where(membership => membership.UserId == userInfo.UserId))
+            .FirstOrDefaultAsync(o => o.Id == invitation.OrganizationId, cancellationToken);
+
+        if (organization is null)
+        {
+            throw new OrganizationsDomainException("Invitation not found or no longer valid.");
+        }
+
+        var existingMembership = organization.Memberships.SingleOrDefault(item => item.UserId == userInfo.UserId);
+        if (existingMembership is not null && existingMembership.Status != MembershipStatus.Active)
+        {
+            throw new OrganizationsDomainException("Invitation not found or no longer valid.");
+        }
 
         organization.AddMember(userInfo.UserId, InvitedRole);
         invitation.Accept();
 
         await _db.SaveChangesAsync(cancellationToken);
+        _organizationAccess.ClearCache(userInfo.UserId, organization.Id);
+        _userInfoService.ClearCurrentUserCache();
 
-        return new AcceptOrganizationInvitationResult(organization.Id, organization.Name, InvitedRole.ToString());
+        return new AcceptOrganizationInvitationResult(organization.Id, organization.Name,
+            (existingMembership?.Role ?? InvitedRole).ToString());
     }
+
 }

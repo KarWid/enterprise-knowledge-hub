@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\Knowledge\EnterpriseKnowledgeHub.Modules.Knowledge\EnterpriseKnowledgeHub.Modules.Knowledge.csproj" />
+    <ProjectReference Include="..\..\Modules\Organizations\EnterpriseKnowledgeHub.Modules.Organizations\EnterpriseKnowledgeHub.Modules.Organizations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

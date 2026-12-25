@@ -117,6 +117,12 @@ static void ConfigureAuthorization(WebApplicationBuilder builder)
                 .AddRequirements(DocumentAccessRequirement.KnowledgeSearch));
 
         options.AddPolicy(
+            Policies.Organizations.Invite,
+            policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(DocumentAccessRequirement.Invite));
+
+        options.AddPolicy(
             Policies.Chat.OrganizationUsage,
             policy => policy
                 .RequireAuthenticatedUser()
